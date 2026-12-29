@@ -56,6 +56,12 @@ fn navigate(state: &mut State, ctx: Option<&str>, section: Option<HomeGroup>) {
         Some(HomeGroup::Tools) => page(SetupPage::Tools),
         Some(HomeGroup::Machine) | None => page(SetupPage::Settings),
     };
+    if section == Some(HomeGroup::Machine) {
+        // Machine shares its Browser target with the whole setup. Register
+        // that page's first prompt now, so it cannot replace the operator's
+        // choice next frame. Review still offers any pending stock question.
+        let _ = super::ask(state, &target, ctx);
+    }
     crate::actions::target(state, target);
     focus(state, section);
 }
