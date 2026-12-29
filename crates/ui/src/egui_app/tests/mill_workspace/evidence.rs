@@ -153,6 +153,10 @@ fn render_mill_workspace() {
     h.state_mut()
         .state
         .choose_tool_for(ToolUse::Operation(name));
+    h.run_steps(4);
+    if let Some(row) = h.query_by_role_and_label(Role::Button, "EM-0600-4FL") {
+        row.click();
+    }
     capture(&mut h, "library");
 }
 

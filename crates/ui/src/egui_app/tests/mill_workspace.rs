@@ -202,6 +202,61 @@ fn an_offset_refusal_is_visible_across_setup_tabs() {
 }
 
 #[test]
+fn work_offset_search_starts_typing_in_the_full_setup_and_can_undo() {
+    use camcraft_app::{project, setup, setup_offsets};
+    use egui::{Event, Key};
+    let _guard = snapshot_guard();
+    let _restore = RestoreDark;
+    let mut sh = ShellUi::fresh();
+    sh.state.run(CommandKind::SelectPostNamed("Haas".into()));
+    let active = setup::active(&sh.state.world).expect("setup");
+    let table = setup::work_offset_names(&sh.state.world, Some(&active));
+    let entry = setup_offsets::entry_label(&table, 61);
+    let initial = setup_offsets::entry_label(&table, 1);
+    assert!(entry.contains("P55"), "{entry}");
+    let before = project::save_text(&sh.state.world).expect("initial program");
+    crate::actions::target(&mut sh.state, UiTarget::Wcs);
+    let mut h = tabbed(sh, Vec2::new(1366.0, 768.0));
+    let index = |s: &State| setup_offsets::index(&s.world, Some(&active));
+    for (term, key) in [
+        ("P55", Some(Key::Escape)),
+        ("61", Some(Key::Enter)),
+        ("P55", None),
+    ] {
+        h.get_by_role_and_label(Role::ComboBox, "Work offset")
+            .click();
+        h.run_steps(3);
+        assert!(
+            h.get_by_role_and_label(Role::TextInput, "Filter entries")
+                .is_focused()
+        );
+        if key.is_none() {
+            h.get_by_role_and_label(Role::TextInput, "Filter entries")
+                .click();
+            h.run_steps(2);
+        }
+        h.event(Event::Text(term.into()));
+        h.run_steps(3);
+        assert!(h.query_by_label(&entry).is_some(), "{entry}");
+        assert!(h.query_by_label(&initial).is_none(), "list did not filter");
+        assert_eq!(index(&h.state().state), 1);
+        if let Some(key) = key {
+            h.key_press(key);
+        } else {
+            h.get_by_label(&entry).click();
+        }
+        h.run_steps(4);
+        if key != Some(Key::Escape) {
+            assert_eq!(index(&h.state().state), 61);
+            h.state_mut().state.run(CommandKind::Undo);
+            h.run_steps(3);
+        }
+        assert_eq!(index(&h.state().state), 1);
+        assert!(project::save_text(&h.state().state.world).unwrap() == before);
+    }
+}
+
+#[test]
 fn mill_settings_apply_cancel_and_reload_are_separate_from_project_history() {
     let _guard = snapshot_guard();
     let _restore = RestoreDark;

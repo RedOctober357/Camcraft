@@ -27,6 +27,7 @@ impl SearchItem {
 #[derive(Clone, Default)]
 struct Open {
     last_pass: u64,
+    focus_next: bool,
     filter: String,
     cursor: usize,
     /// An arrow key moved the cursor (shows the highlight with no filter).
@@ -54,7 +55,11 @@ pub(crate) fn searchable_combo_by<T: AsRef<[SearchItem]>>(
 ) -> (Response, Option<usize>) {
     let mut pick = None;
     let state_id = ui.make_persistent_id(("searchable_combo", id));
-    let r = egui::ComboBox::from_id_salt(id).width(width).truncate().selected_text(shown).show_ui(ui, |ui| {
+    // Clicking into a search field is not a selection. A successful pick
+    // closes explicitly below. Escape and outside clicks still cancel.
+    let combo = egui::ComboBox::from_id_salt(id).width(width).truncate().selected_text(shown)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    let r = combo.show_ui(ui, |ui| {
         let owned = build();
         let items = owned.as_ref();
         let pass = ui.ctx().cumulative_pass_nr();
@@ -66,10 +71,22 @@ pub(crate) fn searchable_combo_by<T: AsRef<[SearchItem]>>(
             st.cursor = items.iter().position(|it| it.selected).unwrap_or(0);
         }
         st.last_pass = pass;
-        let edit = ui.add(TextEdit::singleline(&mut st.filter).hint_text("Type to search").desired_width(f32::INFINITY));
-        if fresh {
-            edit.request_focus();
+        // An opening click is outside the popup's text field. The shell's
+        // focus read can surrender focus on that same click. Wait for the
+        // first interactive pass and focus before the first text event.
+        let edit_id = state_id.with("filter");
+        st.focus_next |= fresh;
+        if st.focus_next {
+            if ui.is_sizing_pass() || ui.input(|i| i.pointer.any_click()) {
+                ui.ctx().request_repaint();
+            } else if ui.is_enabled() && ui.is_visible() {
+                ui.memory_mut(|m| m.request_focus(edit_id));
+                st.focus_next = false;
+            }
         }
+        let enter = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Enter));
+        let edit = ui.add(TextEdit::singleline(&mut st.filter).id(edit_id).hint_text("Type to search").desired_width(f32::INFINITY));
+        let edit = crate::egui_app::fields::named(edit, "Filter entries");
         if edit.changed() {
             st.cursor = 0;
             st.moved = false;
@@ -78,8 +95,8 @@ pub(crate) fn searchable_combo_by<T: AsRef<[SearchItem]>>(
         if st.cursor >= shown_ix.len() {
             st.cursor = shown_ix.len().saturating_sub(1);
         }
-        let (down, up, enter) = ui.input_mut(|i| {
-            (i.consume_key(egui::Modifiers::NONE, Key::ArrowDown), i.consume_key(egui::Modifiers::NONE, Key::ArrowUp), i.consume_key(egui::Modifiers::NONE, Key::Enter))
+        let (down, up) = ui.input_mut(|i| {
+            (i.consume_key(egui::Modifiers::NONE, Key::ArrowDown), i.consume_key(egui::Modifiers::NONE, Key::ArrowUp))
         });
         if down && st.cursor + 1 < shown_ix.len() {
             st.cursor += 1;
