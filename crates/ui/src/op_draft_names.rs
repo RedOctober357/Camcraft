@@ -2,13 +2,15 @@
 //! footer, and the row that is marked when the document refuses the edits.
 //! The kinds of the new page have their controls in its table; a tab page has
 //! the common rows below, and a field without a row counts all the same.
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Provenance: our own page law; no vendor material.
 
 use camcraft_app::machining2d::GenError;
+use camcraft_app::operation::OpType;
 
 use crate::egui_app::layout::field_mark;
 use crate::egui_app::op_page::table::{ChangedField, Field, page_of};
-use crate::egui_app::op_tabs::{SEC_FEEDS, SEC_GEO, SEC_HEIGHTS, SEC_PASSES};
+use crate::egui_app::op_tabs::{SEC_FEEDS, SEC_GEO, SEC_HEIGHTS, SEC_MACHINE, SEC_PASSES};
 
 use super::Fields;
 use super::merge::{AREA, COOLANT, SOURCE, SPINDLE, TOOL, changed_paths};
@@ -36,6 +38,22 @@ const ROWS: [(&str, &str, usize); 8] = [
     ("plunge_feed", "Plunge feed", SEC_FEEDS),
 ];
 
+/// Probe's single, always-present controls in `probe_page`. Its tolerance
+/// lives beside the offset destination on Machine (Results in the mill UI).
+/// Position arrays and mode-dependent rows have no single permanent label.
+const PROBE_ROWS: [(&str, &str, usize); 10] = [
+    ("mode", "Find", SEC_GEO),
+    ("approach", "Approach clearance", SEC_PASSES),
+    ("overtravel", "Probe distance", SEC_PASSES),
+    ("backoff", "Back-off", SEC_PASSES),
+    ("depth", "Depth below edge", SEC_PASSES),
+    ("inset", "Corner inset", SEC_PASSES),
+    ("fast_feed", "Seek feed", SEC_FEEDS),
+    ("slow_feed", "Measure feed", SEC_FEEDS),
+    ("set_wcs", "Result", SEC_MACHINE),
+    ("tolerance", "Tolerance", SEC_MACHINE),
+];
+
 /// The rows of the heights carry these keys on every page.
 const HEIGHTS: [(&str, &str); 5] = [
     ("clearance_z", GenError::CLEARANCE_FIELD),
@@ -47,7 +65,9 @@ const HEIGHTS: [(&str, &str); 5] = [
 
 /// The controls that turn `from` into `to`, each once.
 pub(super) fn changed(from: &Fields, to: &Fields) -> Vec<Mark> {
-    let page = page_of(to.params.kind());
+    let kind = to.params.kind();
+    let page = page_of(kind);
+    let rows: &[_] = if kind == OpType::Probe { &PROBE_ROWS } else { &ROWS };
     let mut out: Vec<Mark> = Vec::new();
     for path in changed_paths(from, to) {
         let own = match path.as_str() {
@@ -65,7 +85,7 @@ pub(super) fn changed(from: &Fields, to: &Fields) -> Vec<Mark> {
                 page.control(field).map(|(group, control)| (control.label, group.id.section()))
             }
             (None, Some((_, label, section))) => Some((label, section)),
-            (None, None) => ROWS.iter().find(|(p, ..)| *p == path).map(|(_, label, section)| (*label, *section)),
+            (None, None) => rows.iter().find(|(p, ..)| *p == path).map(|(_, label, section)| (*label, *section)),
         });
         let (label, section) = row.unzip();
         match out.iter_mut().find(|m| label.is_some() && m.label == label) {

@@ -6,7 +6,7 @@
 //! folded. Fixed bottom: Close, Apply, Generate. Folding is view state; no
 //! command rides it. Every edit still rides `state.pending` and the
 //! command methods.
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Provenance: our own code; no HSMWorks material involved.
 
 use egui::{Label, RichText, ScrollArea, Sense, Ui};
@@ -25,7 +25,7 @@ use super::super::op_tabs::{SEC_GEO, SEC_HEIGHTS, has_section};
 use super::super::theme::Tokens;
 use super::actions::actions;
 use super::table::{self, GroupId, Rows};
-use super::{BAND, BAR_RESERVE, band, groups, menu, needs_review_banner, status_text};
+use super::{BAND, BAR_RESERVE, band, groups, menu, mill_tabs, needs_review_banner, status_text};
 
 /// The text in the band's place when the operation is gone.
 pub(crate) const GONE: &str = "The operation is gone";
@@ -37,7 +37,7 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &str, label: &str, li
     let exists = live.is_some();
     // `op_tab` is "the section revealed last": a new value opens its group.
     let want = if has_section(kind, state.op_tab) { state.op_tab } else { SEC_GEO };
-    let scroll_to = state.op_groups.sync_tab(kind, want);
+    let scroll_to = table::page_of(kind).and_then(|_| state.op_groups.sync_tab(kind, want));
 
     // A. Header row and the rename editor.
     menu::header(ui, state, target, label, live, pal);
@@ -82,11 +82,15 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &str, label: &str, li
     if let Some(note) = &unresolved {
         let r = ui.add(Label::new(RichText::new(note).color(inks.warn)).wrap().sense(Sense::click()));
         if r.on_hover_text("open Heights").clicked() {
-            state.op_groups.set_open(kind, SEC_HEIGHTS, true);
+            if crate::op_groups::plan_b(kind) {
+                state.op_groups.set_open(kind, SEC_HEIGHTS, true);
+            }
             state.op_tab = SEC_HEIGHTS;
         }
     }
-    if !start_exit_pick::pick_tab(&state.op_ui.params).is_some_and(|t| state.op_groups.is_open(kind, t)) {
+    // Resolve the visible section before any viewport pick can be offered.
+    let focused = mill_tabs::strip(ui, state, live_setup, pal);
+    if !start_exit_pick::pick_tab(&state.op_ui.params).is_some_and(|t| state.section_shown(t)) {
         start_exit_pick::disarm(state);
     }
     let collecting = start_exit_pick::collecting(state);
@@ -101,7 +105,11 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &str, label: &str, li
     // Let the group scroll shrink as the status and notes wrap, so the
     // measured action bar keeps its space even at the minimum window size.
     let max_h = (ui.available_height() - super::super::layout::band_reserve(ui, BAND, BAR_RESERVE)).max(0.0);
-    let out = ScrollArea::vertical().id_salt(("op_page_scroll", target)).max_height(max_h).min_scrolled_height(0.0).auto_shrink([false, false]).show(ui, |ui| {
+    let scroll = match focused {
+        Some(sec) => ScrollArea::vertical().id_salt(("op_tab_scroll", target, sec)),
+        None => ScrollArea::vertical().id_salt(("op_page_scroll", target)),
+    };
+    let out = scroll.max_height(max_h).min_scrolled_height(0.0).auto_shrink([false, false]).show(ui, |ui| {
         super::super::layout::keep_scroll_gutter(ui, 120.0);
         if details_open {
             let focus: Vec<Option<[f64; 3]>> = entity
@@ -118,10 +126,15 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &str, label: &str, li
             d.insert_temp(armed_id(), state.op_ui.start_exit_pick);
             d.insert_temp(act_id(), None::<StartExitAct>);
         });
+        let rows = Rows { target, live, setup: live_setup, pal };
         let marked = super::super::layout::field_mark::section(ui.ctx());
         let edited = state.page_edits();
+        if let Some(sec) = focused {
+            mill_tabs::body(ui, state, sec, &rows, &edited, marked);
+        }
+        let folds = table::page_of(kind).filter(|_| focused.is_none());
         let mut spans: Vec<(usize, std::ops::Range<f32>)> = Vec::new();
-        for group in table::page_of(kind).into_iter().flat_map(table::Page::in_order) {
+        for group in folds.into_iter().flat_map(table::Page::in_order) {
             let (sec, title) = (group.id.section(), group.id.title());
             let open = state.op_groups.is_open(kind, sec);
             let warn = match group.id {
@@ -156,7 +169,7 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &str, label: &str, li
             };
             if open {
                 let _span = crate::frame_cost::span("ui/properties.op.group");
-                super::super::layout::card(ui, |ui| (group.rows)(ui, state, &Rows { target, live, setup: live_setup, pal }));
+                super::super::layout::card(ui, |ui| (group.rows)(ui, state, &rows));
                 ui.add_space(4.0);
                 spans.push((sec, r.rect.top()..ui.cursor().top()));
             }

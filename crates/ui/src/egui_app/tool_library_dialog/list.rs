@@ -9,7 +9,7 @@
 //! the holder, the tool number, the part number and the vendor (`search`).
 //! Provenance: our own pages over the SolidCraft kit's public controls
 //! (flow v2 design 2.1); no HSMWorks material involved.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use std::rc::Rc;
 
 use egui::{Rect, Ui, pos2};
@@ -136,6 +136,7 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) {
             crate::egui_app::unread_file::line(ui, "My tools", state.tool_list.mine.file.as_deref(), why);
         }
     });
+    let comparison = super::mill_tool::comparison_room(ui, state);
     let top = ui.cursor().top() + Tokens::get().space_4;
     let room = ui.available_rect_before_wrap();
     let parts = library_view::split(ui, Rect::from_min_max(pos2(room.left(), top), pos2(room.right(), room.bottom().max(top))));
@@ -143,12 +144,13 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State) {
     drop_hidden(state, source, &view);
     library_view::place(ui, "tools-list", parts.list, |ui| scope(ui, |ui| table(ui, state, source, &view, &parts)));
     library_view::place(ui, "tools-count", parts.count, |ui| scope(ui, |ui| catalog_footer(ui, &view.count)));
+    let name = state.tool_library.as_ref().and_then(|v| v.shelf.of(source).selected.as_deref());
+    let row = name.and_then(|n| view.row(n)).and_then(|(_, r)| hits.rows.get(r.index));
+    if let Some(rect) = comparison {
+        super::mill_tool::compare(ui, rect, state, row);
+    }
     library_view::place(ui, "tools-detail", parts.detail, |ui| {
-        scope(ui, |ui| {
-            let name = state.tool_library.as_ref().and_then(|v| v.shelf.of(source).selected.clone());
-            let row = name.and_then(|n| view.row(&n)).and_then(|(_, r)| hits.rows.get(r.index)).cloned();
-            super::tool_card::draw(ui, state, source, row.as_ref());
-        });
+        scope(ui, |ui| super::tool_card::draw(ui, state, source, row));
     });
     if refresh {
         state.reload_component_library();

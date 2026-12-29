@@ -2,7 +2,7 @@
 //! layout and gestures. The pane dispatches its events as CamCraft verbs.
 //! Provenance: our own mapping onto the public Browser API of the SolidCraft
 //! UI kit (MIT OR Apache-2.0, the pinned rev); no HSMWorks material consulted.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -246,7 +246,11 @@ pub(crate) fn show_with_menus(
                 radio_hint: "Make this the active setup",
                 status: state.filter(|_| own.is_none()).and_then(|s| status_of(s.tone)),
                 secondary: match (own, state) {
-                    (Some((s, _)), _) => word_that_fits(list.ui(), row, s, room - 12.0),
+                    (Some((s, _)), _) => {
+                        let status = word_that_fits(list.ui(), row, s, room - 12.0);
+                        if status.is_empty() { s.cutter.as_deref().unwrap_or_default() } else { status }
+                    }
+                    (None, Some(s)) if row.live.is_none() => s.cutter.as_deref().unwrap_or_default(),
                     (None, Some(_)) => "",
                     // The facts of a setup are its tooltip.
                     (None, None) if setup => "",
@@ -299,6 +303,9 @@ pub(crate) fn show_with_menus(
                         info.current_text_value = word.clone();
                         info
                     });
+                    if let Some(cutter) = state.and_then(|s| s.cutter.as_deref()) {
+                        list.ui().ctx().accesskit_node_builder(response.id, |n| n.set_description(format!("Tool {cutter}")));
+                    }
                 }
                 if out.response.as_ref().is_some_and(egui::Response::contains_pointer) {
                     now.0 = Some(*id);

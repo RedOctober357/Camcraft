@@ -3,7 +3,7 @@
 //! the kit row shows it as the row's count text, its mark and its tooltip
 //! (`browser_kit`, #5952).
 //! Provenance: our own words over the one operation state.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 /// How much the state weighs. The word carries the meaning, so the mark is
 /// never the only cue.
@@ -29,6 +29,9 @@ pub struct RowState {
     pub glyph: Option<super::icons::Icon>,
     /// Hover text of the whole row: the operation's kind, never a reason.
     pub hover: String,
+    /// A current tool number in the milling layout. Separate from the name
+    /// used by rename, selection, drag and undo, and never a status mark.
+    pub cutter: Option<String>,
 }
 
 /// The status glyph of the same word, for the operation page's band.
@@ -63,5 +66,5 @@ pub(crate) fn row_tone(word: crate::operation_state::Word) -> Tone {
 pub(crate) fn row_state(word: crate::operation_state::Word, kind: &str) -> RowState {
     use crate::operation_state::Word;
     let own = matches!(word, Word::Never | Word::UpToDate | Word::Stale | Word::Suppressed);
-    RowState { word: word.text(), tone: row_tone(word), glyph: own.then(|| row_state_glyph(word)), hover: kind.to_owned() }
+    RowState { word: word.text(), tone: row_tone(word), glyph: own.then(|| row_state_glyph(word)), hover: kind.to_owned(), cutter: None }
 }

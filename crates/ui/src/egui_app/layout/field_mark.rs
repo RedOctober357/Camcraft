@@ -7,6 +7,7 @@
 //!
 //! The mark goes when the document changes (the user corrected something)
 //! or when the page of another operation draws.
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Provenance: our own design over SolidCraft's public kit (MIT OR
 //! Apache-2.0 at the pinned rev; decision 655); no HSMWorks material.
 
@@ -55,6 +56,11 @@ pub fn section(ctx: &Context) -> Option<usize> {
     read(ctx).filter(|m| m.seen == ctx.cumulative_frame_nr()).map(|m| m.section)
 }
 
+/// The current page's marked row, for reopening it from a different tab.
+pub(in crate::egui_app) fn current_label(ctx: &Context) -> Option<&'static str> {
+    read(ctx).filter(|m| m.seen == ctx.cumulative_frame_nr()).map(|m| m.label)
+}
+
 /// The Top height. A refusal that names the Bottom says that the top is below
 /// it, and either of the two can be the wrong one: both rows get the mark.
 pub const TOP: &str = "Top Z";
@@ -79,17 +85,12 @@ pub fn paint(ui: &Ui, label: &str, control: Rect) {
     ui.painter().rect_stroke(control.expand(1.0), t.control_radius, egui::Stroke::new(1.5, t.warning), egui::StrokeKind::Outside);
     solidcraft_ui_kit::attention_mark(ui.painter(), control, None);
     #[cfg(test)]
-    DRAWN.with(|d| d.set(Some(label_of(ui.ctx()))));
+    DRAWN.with(|d| d.set(current_label(ui.ctx())));
 }
 
 #[cfg(test)]
 thread_local! {
     static DRAWN: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
-}
-
-#[cfg(test)]
-fn label_of(ctx: &Context) -> &'static str {
-    read(ctx).map_or("", |m| m.label)
 }
 
 /// The row that drew the mark since the last call, for the tests.

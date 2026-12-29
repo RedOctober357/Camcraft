@@ -46,7 +46,7 @@
 //! Provenance: our own window, after the tool shape window pattern
 //! (`pages::tool_shape_editor_window`) and the egui `Window` docs; no
 //! HSMWorks material involved.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 pub(crate) mod assembly_group;
 pub(crate) mod categories;
 pub(crate) mod component_edit;
@@ -68,6 +68,7 @@ pub(crate) mod list;
 pub(crate) mod item_actions;
 pub(crate) mod leave;
 mod list_rows;
+pub(in crate::egui_app) mod mill_tool;
 pub(crate) mod shelf_rows;
 pub(crate) mod tool_card;
 pub(crate) mod model;

@@ -4,7 +4,7 @@
 //! Provenance: our own widget over egui's `ComboBox` and `TextEdit`; the
 //! kit has no searchable dropdown. The kit look comes from the theme that the
 //! shell publishes once (#5342), so no scope wraps the combo.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::{Key, Response, TextEdit, Ui};
 
 /// One entry of a searchable list.
@@ -43,9 +43,20 @@ pub(crate) fn matching(items: &[SearchItem], filter: &str) -> Vec<usize> {
 /// the index of the entry picked in this frame, if any. The caller names
 /// the response (`name_by_row` / `named`, #1119).
 pub(crate) fn searchable_combo(ui: &mut Ui, id: &str, shown: &str, width: f32, items: &[SearchItem]) -> (Response, Option<usize>) {
+    searchable_combo_by(ui, id, shown, width, || items, matching)
+}
+
+/// A long list can build its rows only while open and choose how to match
+/// them. Returned indices refer to the unfiltered items, never a display row.
+pub(crate) fn searchable_combo_by<T: AsRef<[SearchItem]>>(
+    ui: &mut Ui, id: &str, shown: &str, width: f32, build: impl FnOnce() -> T,
+    find: impl FnOnce(&[SearchItem], &str) -> Vec<usize>,
+) -> (Response, Option<usize>) {
     let mut pick = None;
     let state_id = ui.make_persistent_id(("searchable_combo", id));
     let r = egui::ComboBox::from_id_salt(id).width(width).truncate().selected_text(shown).show_ui(ui, |ui| {
+        let owned = build();
+        let items = owned.as_ref();
         let pass = ui.ctx().cumulative_pass_nr();
         let mut st: Open = ui.data_mut(|d| d.get_temp(state_id)).unwrap_or_default();
         let fresh = st.last_pass + 1 < pass;
@@ -63,7 +74,7 @@ pub(crate) fn searchable_combo(ui: &mut Ui, id: &str, shown: &str, width: f32, i
             st.cursor = 0;
             st.moved = false;
         }
-        let shown_ix = matching(items, &st.filter);
+        let shown_ix = find(items, &st.filter);
         if st.cursor >= shown_ix.len() {
             st.cursor = shown_ix.len().saturating_sub(1);
         }
@@ -77,11 +88,11 @@ pub(crate) fn searchable_combo(ui: &mut Ui, id: &str, shown: &str, width: f32, i
             st.cursor = st.cursor.saturating_sub(1);
         }
         st.moved |= down || up;
-        if enter && let Some(&i) = shown_ix.get(st.cursor) && items[i].enabled {
+        if enter && let Some(&i) = shown_ix.get(st.cursor) && items.get(i).is_some_and(|it| it.enabled) {
             pick = Some(i);
         }
         for (row, &i) in shown_ix.iter().enumerate() {
-            let it = &items[i];
+            let Some(it) = items.get(i) else { continue };
             if it.sep_before && st.filter.is_empty() {
                 ui.separator();
             }

@@ -3,7 +3,7 @@
 //! lib (docs/spike-egui-go-no-go.md, migration step M-a). The law is the
 //! spike's, unchanged; what changed is where it lives and that the panes
 //! are stubs that name their migration step.
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Since #31 this file holds only what any shell shares - `shell_layout`,
 //! the dock tabs, the viewport panel, the simulation readouts and the
 //! headless proof - and compiles for every target, wasm32 included. The
@@ -168,6 +168,7 @@ pub(crate) fn shell_layout(
         super::home::page(ui, state);
     } else {
         egui::CentralPanel::default().frame(central).show(ui, |ui| {
+            dock.fit_milling(super::milling::enabled(state), ui.available_width());
             // #4483: the fold law turns folded side cards into pills.
             if dock.hold_folds() {
                 ui.ctx().request_repaint();

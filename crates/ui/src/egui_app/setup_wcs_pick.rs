@@ -7,7 +7,7 @@
 //! An unset setup IS offset 1 - one entry, stored unset, so the file
 //! format is unchanged (#329). A pick queues the undoable
 //! `SetSetupWorkOffset`; nothing here writes the world.
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Provenance: our own UI over RS-274 / ISO 6983 work-offset selection;
 //! no vendor material consulted.
 
@@ -19,6 +19,8 @@ use camcraft_app::post::work_offset::WorkOffsets;
 use camcraft_app::setup_offsets;
 
 use crate::state::{CommandKind, State};
+
+mod search;
 
 /// The 1-based offset of a stored pick (unset = offset 1).
 fn offset_of(slot: Option<usize>) -> u32 {
@@ -73,23 +75,30 @@ pub(super) fn picker(ui: &mut Ui, state: &mut State, setup: Option<&str>) {
         None => camcraft_app::setup::document_work_offset(&state.world),
     });
     let table = camcraft_app::setup::work_offset_names(&state.world, setup);
+    let searchable = table.max > 12 && super::milling::enabled(state);
     let mut chosen = current;
     super::layout::prop_row(ui, "Work offset", |ui| {
         // The rows are built only while the popup is open (#6302).
         // It fills the field column (#6132).
         let width = ui.available_width().max(0.0);
-        let r = kit_menu(ui, ("setup_wcs", setup.unwrap_or("")), &entry_text(&table, current), width, |ui| {
-            for i in entries(&table, current) {
-                let w = entry_text(&table, Some(i));
-                if ui.selectable_label(chosen == normalized(Some(i)), w).clicked() {
-                    chosen = normalized(Some(i));
+        let r = if searchable {
+            search::dropdown(ui, setup, &table, width, &mut chosen)
+        } else {
+            kit_menu(ui, ("setup_wcs", setup.unwrap_or("")), &entry_text(&table, current), width, |ui| {
+                for i in entries(&table, current) {
+                    let w = entry_text(&table, Some(i));
+                    if ui.selectable_label(chosen == normalized(Some(i)), w).clicked() {
+                        chosen = normalized(Some(i));
+                    }
                 }
-            }
-        })
-            .on_hover_text(
-                "Which work offset the posted program uses for this setup, as this setup's post \
-                 names it. It only names the controller's register - the origin stays where it is placed.",
-            );
+            })
+        };
+        let r = r.on_hover_text(if searchable {
+            "Search by work offset number or controller label. Selecting a register keeps the origin where it is placed."
+        } else {
+            "Which work offset the posted program uses for this setup, as this setup's post \
+             names it. It only names the controller's register - the origin stays where it is placed."
+        });
         // #1119: the row's label is the combo's accessible name.
         super::layout::name_by_row(ui, r);
     });

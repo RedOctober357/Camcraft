@@ -3,11 +3,12 @@
 //! check "Fits"; the categories are the group rows of the list.
 //! Provenance: our own tests of the requested catalog controls.
 //! Gate map: covers ui::egui_app::tool_library_dialog, ui::state.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::accesskit::Role;
 use super::*;
 
 mod my_tools;
+mod mill_tool;
 mod shelf;
 mod tool_use;
 mod tool_use_page;

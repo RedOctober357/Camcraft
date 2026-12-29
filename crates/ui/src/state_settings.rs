@@ -10,7 +10,7 @@
 //! (#877), so Apply makes no undo step.
 //! Provenance: our own wiring of the kit's public `Host` trait (MIT OR
 //! Apache-2.0 at the pinned rev; decision 655) over our own setters.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use camcraft_app::commands::{color_vision_of, theme_of};
@@ -43,6 +43,8 @@ pub struct SettingValues {
     ai_offline_only: bool,
     check_for_updates: bool,
     reopen_last_project: bool,
+    tabbed_milling: Option<bool>,
+    classic_mill_colors: bool,
     regenerate_linked: bool,
     debug_v2_paths: bool,
     debug_op_graph: bool,
@@ -230,6 +232,8 @@ impl State {
             ai_offline_only: self.ai_chat.offline_only,
             check_for_updates: self.check_for_updates,
             reopen_last_project: self.reopen_last_project,
+            tabbed_milling: self.session_prefs.library.tabbed_milling,
+            classic_mill_colors: self.session_prefs.library.classic_mill_colors,
             regenerate_linked: self.regenerate_linked,
             debug_v2_paths: self.debug_v2_paths,
             debug_op_graph: self.debug_op_graph,
@@ -279,6 +283,8 @@ impl State {
                 v.ai_offline_only,
                 v.check_for_updates,
                 v.reopen_last_project,
+                v.tabbed_milling,
+                v.classic_mill_colors,
                 v.regenerate_linked,
                 v.debug_v2_paths,
                 v.debug_op_graph,
@@ -296,6 +302,8 @@ impl State {
         self.ai_chat.offline_only = s.ai_offline_only;
         self.check_for_updates = s.check_for_updates;
         self.reopen_last_project = s.reopen_last_project;
+        self.session_prefs.library.tabbed_milling = s.tabbed_milling;
+        self.session_prefs.library.classic_mill_colors = s.classic_mill_colors;
         self.regenerate_linked = s.regenerate_linked;
         self.debug_v2_paths = s.debug_v2_paths;
         self.debug_op_graph = s.debug_op_graph;

@@ -3,11 +3,11 @@
 //! entries, kept per user in `prefs.json` beside the theme. An id is the
 //! text that names the entry (a machine's mount path, a post's name); the
 //! file may name an entry that is gone, so nothing here resolves an id.
-//! Changing a mark edits the catalogue preferences only. The app can read
-//! the machine default when the user creates a setup.
+//! Changing a mark edits the catalogue preferences only. A new project
+//! uses the default post when the default machine does not name one.
 //! Provenance: our own design (plans/6570-6571, slice 6); no HSMWorks
 //! material involved.
-
+// Modified for RedOctober357/Camcraft to store milling and post preferences.
 use serde::{Deserialize, Serialize};
 
 /// The marks of the libraries, the machine files that the user loaded from
@@ -38,6 +38,11 @@ pub struct LibraryPrefs {
     /// D32 (slice 43c): the machine type button stands at the left of the
     /// ribbon. Off by default; a view preference, never in the document.
     pub show_machine_type: bool,
+    /// The desktop fork chooses its milling layout when this is unset. This
+    /// preference never changes the machine or the contents of a project.
+    pub tabbed_milling: Option<bool>,
+    /// Retain the ordinary Dark palette even in the milling workspace.
+    pub classic_mill_colors: bool,
 }
 
 /// The keys of the file, each written only when it holds something.
@@ -62,6 +67,10 @@ pub(crate) struct LibraryDisk {
     new_project_inch: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     show_machine_type: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tabbed_milling: Option<bool>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    classic_mill_colors: bool,
 }
 
 /// `ids` without a blank or a repeat.
@@ -87,6 +96,8 @@ impl LibraryPrefs {
             machine_stars_seeded: self.machine_stars_seeded,
             new_project_inch: self.new_project_inch,
             show_machine_type: self.show_machine_type,
+            tabbed_milling: self.tabbed_milling,
+            classic_mill_colors: self.classic_mill_colors,
         }
     }
 
@@ -103,6 +114,8 @@ impl LibraryPrefs {
             machine_stars_seeded: d.machine_stars_seeded,
             new_project_inch: d.new_project_inch,
             show_machine_type: d.show_machine_type,
+            tabbed_milling: d.tabbed_milling,
+            classic_mill_colors: d.classic_mill_colors,
         }
     }
 

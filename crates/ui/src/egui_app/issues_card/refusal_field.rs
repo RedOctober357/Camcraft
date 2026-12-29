@@ -9,6 +9,7 @@
 //! not on the undo timeline.
 //! Provenance: our own design over the field-find request; no vendor
 //! material.
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use camcraft_app::model;
 use camcraft_app::machining2d::GenError;
@@ -21,7 +22,7 @@ use super::causes::{CLEARANCE_FIELD, STEPDOWN_FIELD, TOOL_FIELD};
 
 use crate::actions;
 use crate::egui_app::layout::{field_find, field_mark};
-use crate::egui_app::op_tabs::{SEC_GEO, SEC_HEIGHTS};
+use crate::egui_app::op_tabs::{SEC_FEEDS, SEC_GEO, SEC_HEIGHTS};
 use crate::state::{LayoutRequest, Panel, State, UiTarget};
 
 /// One field that a refusal can name: the key the generator stores, the
@@ -143,11 +144,18 @@ pub(crate) fn pump(ctx: &Context, state: &mut State, page_op: &str) {
         return;
     }
     ctx.data_mut(|d| d.remove::<Want>(key()));
+    // The classic tool chooser sits above the sections. In the mill
+    // layout the Tool tab owns it, including when All shows the groups.
+    let section = if want.label == TOOL_FIELD && crate::egui_app::op_page::tabbed_milling(state) {
+        SEC_FEEDS
+    } else {
+        want.section
+    };
     // The group opens also when `op_tab` already names it but the user
     // folded it.
-    state.show_refused(want.section);
+    state.show_refused(section);
     field_find::request_row(ctx, want.label, page_op);
-    field_mark::set(ctx, page_op, want.label, want.section, state.doc_version);
+    field_mark::set(ctx, page_op, want.label, section, state.doc_version);
 }
 
 /// Wait for the page of `op`, of `kind`, as a click on a refusal that names

@@ -1,11 +1,12 @@
 //! Provenance: original operation header controls from our own UI design.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::Ui;
 use camcraft_app::schema::Operation;
 use crate::state::{CommandKind, State, ToolUse};
 use super::super::fields::{combo_owned, combo_with_missing};
 use super::super::issues_card::causes::TOOL_FIELD;
 use super::super::layout::{self, field_find, field_mark, list_row, named_by, prop_grid};
+use super::super::tool_library_dialog::mill_tool;
 
 /// The door from the Tool field to the tool library.
 pub(crate) const CHOOSE: &str = "Choose from library\u{2026}";
@@ -33,27 +34,47 @@ fn labelled<R>(ui: &mut Ui, label: &str, help: &str, add: impl FnOnce(&mut Ui) -
 pub(super) fn tool_rows(ui: &mut Ui, state: &mut State, live: Option<&Operation>, exists: bool) {
     // #535: a kind that mounts no library tool (the wire EDM's) has no
     // Tool row - and must not adopt the rack's first tool into its draft.
-    let toolless = !state.op_ui.params.kind().info().mounts_tool();
+    let info = state.op_ui.params.kind().info();
+    if info.mounts_tool() {
+        if layout::in_card(ui) && mill_tool::on_page(state) {
+            mill_tool::card(ui, state, |ui, state| tool_fields(ui, state, exists, true));
+        } else {
+            tool_fields(ui, state, exists, false);
+        }
+    }
+    // #535: a wire EDM flushes with dielectric, which no coolant code
+    // of the machine states - no coolant row (the post ignores it).
+    if info.family() != camcraft_app::operation::Family::WireEdm {
+        coolant_row(ui, state, live);
+    }
+}
+
+/// Both layouts keep one document picker and one library action. The milling
+/// card shows the kind's glyph next to its dimensions instead of on the row.
+fn tool_fields(ui: &mut Ui, state: &mut State, exists: bool, card: bool) {
     let mut tools = state.tool_names();
-    if toolless {
-        tools.clear();
-    } else if ((exists && !tools.is_empty()) || !state.op_ui.tool.is_empty()) && !tools.contains(&state.op_ui.tool) {
+    if !exists && !card && state.op_ui.tool.is_empty() {
+        if let Some(first) = tools.first() {
+            state.op_ui.tool = first.clone();
+        }
+    } else if (!tools.is_empty() || !state.op_ui.tool.is_empty()) && !tools.contains(&state.op_ui.tool) {
         // A name that is gone, or none: shown as it is, never another tool.
         tools.push(state.op_ui.tool.clone());
-    } else if state.op_ui.tool.is_empty()
-        && let Some(first) = tools.first()
-    {
-        state.op_ui.tool = first.clone();
     }
-    if toolless {
-        // no row: the wire is the machine's
-    } else if tools.is_empty() {
+    if tools.is_empty() {
         labelled(ui, "Tool", "", |ui| list_row(ui, "none").on_hover_text("no tools in the document - the Tools page has a catalog"));
     } else {
         let mut t_idx = tools.iter().position(|t| *t == state.op_ui.tool).unwrap_or(0);
         let before = t_idx;
         // #1119: the combo is named by the row's label.
-        let control = labelled(ui, "Tool", "", |ui| ui.horizontal(|ui| { super::super::tool_icons::named_glyph(ui, &state.world, &state.op_ui.tool); super::super::tool_icons::tool_combo(ui, &state.world, "op_tool", &mut t_idx, &tools); }).response.rect);
+        let control = labelled(ui, "Tool", "", |ui| {
+            ui.horizontal(|ui| {
+                if !card {
+                    super::super::tool_icons::named_glyph(ui, &state.world, &state.op_ui.tool);
+                }
+                super::super::tool_icons::tool_combo(ui, &state.world, "op_tool", &mut t_idx, &tools);
+            }).response.rect
+        });
         // An issue whose cause is the tool lands here (flow design 2.7).
         // A card's row does that itself.
         if !layout::in_card(ui) {
@@ -68,18 +89,15 @@ pub(super) fn tool_rows(ui: &mut Ui, state: &mut State, live: Option<&Operation>
             state.put_tool_in_draft(t);
         }
     }
-    if !toolless {
-        ui.end_row();
-        if exists {
+    ui.end_row();
+    if exists {
+        if card {
+            library_door(ui, state);
+        } else {
             labelled(ui, "", "", |ui| library_door(ui, state));
         }
-        ui.end_row();
     }
-    // #535: a wire EDM flushes with dielectric, which no coolant code
-    // of the machine states - no coolant row (the post ignores it).
-    if state.op_ui.params.kind().info().family() != camcraft_app::operation::Family::WireEdm {
-        coolant_row(ui, state, live);
-    }
+    ui.end_row();
 }
 
 /// Flow v2 slice 38: the tool can come from the library, on this page.

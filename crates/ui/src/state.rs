@@ -1,5 +1,5 @@
 //! The shell's document state: world + history + deferred actions.
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Provenance: our own app state, specced from public CAM session behavior.
 //! Panel code never mutates the world directly - it queues a `CommandKind`,
 //! which is executed once per frame outside the ImGui borrow (dialog code
@@ -1719,7 +1719,7 @@ pub struct State {
     /// `theme::current()`'s cell; the key only says whether that cell still matches the document.
     pub(crate) theme_cache: theme_files::Cache,
     pub(crate) theme_paths: Vec<PathBuf>,
-    theme_key: ThemeRef,
+    theme_key: (ThemeRef, Option<ColorVision>),
     /// `doc_version` the setup drafts were last refetched at.
     ui_synced_doc: u64,
     /// (draft identity, `doc_version` it was fetched at) per pane; see

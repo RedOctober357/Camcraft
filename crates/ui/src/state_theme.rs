@@ -1,6 +1,6 @@
 //! The theme switcher on the State: install, options and the shown label (#6203 split).
 //! Provenance: our own app state, moved out of state.rs along its domain seams (#6203).
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use super::*;
 
 impl State {
@@ -16,17 +16,24 @@ impl State {
     /// half-applies.
     pub fn sync_theme(&mut self, ctx: &egui::Context) {
         let next = theme_of(&self.session_prefs);
-        if next == self.theme_key {
+        let mode = camcraft_app::commands::color_vision_of(&self.session_prefs);
+        let slate = crate::egui_app::milling::slate_active(self, &next).then_some(mode);
+        if next == self.theme_key.0 && slate == self.theme_key.1 {
             return;
         }
-        self.theme_key = next.clone();
+        self.theme_key = (next.clone(), slate);
         match theme_files::resolve(&mut self.theme_cache, &next) {
             Ok((tokens, notes)) => {
                 // #5964: the colour-vision gate holds on every theme. A
                 // theme that the active remap cannot read (its warning or
                 // refusal text, as that eye sees it) is refused by name,
                 // as a remap that the theme cannot carry is refused.
-                let mode = camcraft_app::commands::color_vision_of(&self.session_prefs);
+                let original = tokens;
+                let tokens = if slate.is_some() {
+                    crate::egui_app::milling::slate_or_original(tokens, mode)
+                } else {
+                    tokens
+                };
                 if let Some(why) = crate::egui_app::colorvision::gate(mode, &tokens) {
                     // A backstop: `select_theme` gates every pick; this is
                     // reached only by a reference set another way (a test).
@@ -35,6 +42,9 @@ impl State {
                 }
                 theme::set_current(&tokens);
                 theme::apply(ctx);
+                if tokens != original {
+                    crate::egui_app::milling::panel_colors(&tokens);
+                }
                 if !notes.is_empty() {
                     // Reported, never silently dropped (B's law, kept
                     // through C's swap path): the first note rides the

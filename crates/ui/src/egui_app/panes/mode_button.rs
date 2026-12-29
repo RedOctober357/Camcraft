@@ -2,7 +2,7 @@
 //! row, with its list. A preference, off by default (`mode_pref`). It names
 //! the machine type of the active setup; a pick changes that setup's machine.
 //! Our own design notes (revD mockups of 2026-11-29, flow v2 4.2a).
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::{Pos2, Rect, Sense, Ui, Vec2};
 use solidcraft_theme::{AccentRamp, TabAccent, Tokens as KitTokens};
 use solidcraft_ui_kit::ribbon as kit;
@@ -50,15 +50,17 @@ fn mode_button(ui: &mut Ui, state: &mut State, pal: &Tokens, card: Rect) -> Opti
     // #4487: the machine's identity, not the work kind - a part-in-spindle
     // mill stays captioned as its mill.
     let caption = super::mode_pref::caption(state)?;
+    let full = super::super::milling::enabled(state) && !state.ribbon_view.folded && card.width() >= 1120.0;
+    let size = if full { pal.font_label.max(15.0) } else { pal.font_label };
     let galley = ui
         .painter()
-        .layout_no_wrap(caption.to_owned(), egui::FontId::proportional(pal.font_label), pal.text);
+        .layout_no_wrap(caption.to_owned(), egui::FontId::proportional(size), pal.text);
     let text_w = galley.size().x;
     let text_h = galley.size().y;
     let mark = pal.font_label * 0.6;
-    let pad = pal.ribbon_tab_pad_x * 0.5;
+    let pad = if full { 14.0 } else { pal.ribbon_tab_pad_x * 0.5 };
     let inset = kit::CARD_INSET;
-    let h = BUTTON_H.min(card.height() - 2.0 * inset).max(0.0);
+    let h = (if full { 55.0 } else { BUTTON_H }).min(card.height() - 2.0 * inset).max(0.0);
     let r = Rect::from_min_size(
         Pos2::new(card.left() + inset, card.center().y - h * 0.5),
         Vec2::new(text_w + mark + 3.0 * pad, h),
@@ -66,15 +68,21 @@ fn mode_button(ui: &mut Ui, state: &mut State, pal: &Tokens, card: Rect) -> Opti
     let resp = ui.interact(r, ui.scope_id().with("ribbon-mode"), Sense::click());
     let open = state.ribbon_view.mode_open;
     let p = ui.painter();
+    if full {
+        p.rect(r, pal.radius_widget, pal.ink_alt, egui::Stroke::new(1.0, pal.border), egui::StrokeKind::Inside);
+    }
     if open || resp.is_pointer_button_down_on() {
         p.rect_filled(r, pal.radius_widget, pal.selection_bg);
     } else if resp.hovered() {
         p.rect_filled(r, pal.radius_widget, pal.field_hover);
     }
     let text_x = r.left() + pad;
-    p.galley(Pos2::new(text_x, r.center().y - text_h * 0.5), galley, pal.text);
+    let my = r.center().y + if full { 8.0 } else { 0.0 };
+    if full {
+        p.text(Pos2::new(text_x, r.top() + 8.0), egui::Align2::LEFT_TOP, "Machine", egui::FontId::proportional(11.0), pal.text_dim);
+    }
+    p.galley(Pos2::new(text_x, my - text_h * 0.5), galley, pal.text);
     let mx = text_x + text_w + pad + mark * 0.5;
-    let my = r.center().y;
     p.add(egui::Shape::convex_polygon(
         vec![
             Pos2::new(mx - mark * 0.5, my - mark * 0.25),

@@ -1,7 +1,7 @@
 //! Which groups of the Setup home are open (flow slice 7): view state of the
 //! page, never a command and never saved.
 //! Provenance: our own page law; no vendor material.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use crate::state::{SetupPage, State, UiTarget};
 
 /// The setup whose page Properties shows (`Some(None)`: the unnamed one), and
@@ -49,6 +49,8 @@ const OPEN_MAX: usize = 2;
 /// The folds of the page of one setup.
 #[derive(Clone, Debug)]
 struct Folds {
+    /// Focused section of the tabbed mill view. None shows the original groups.
+    mill_focus: Option<HomeGroup>,
     /// Oldest first.
     open: Vec<HomeGroup>,
     /// The groups whose "Advanced" part is open.
@@ -58,7 +60,7 @@ struct Folds {
 impl Default for Folds {
     /// After an import the stock and the work zero are the next facts to check.
     fn default() -> Self {
-        Self { open: vec![HomeGroup::WorkZero, HomeGroup::Stock], more: Vec::new() }
+        Self { mill_focus: Some(HomeGroup::Machine), open: vec![HomeGroup::WorkZero, HomeGroup::Stock], more: Vec::new() }
     }
 }
 
@@ -94,6 +96,15 @@ pub struct SetupGroups {
 }
 
 impl SetupGroups {
+    /// The tab belongs to the setup. It does not own the ordinary fold state.
+    pub(crate) fn mill_focus(&self) -> Option<HomeGroup> {
+        self.now.mill_focus
+    }
+
+    pub(crate) fn focus_mill(&mut self, section: Option<HomeGroup>) {
+        self.now.mill_focus = section;
+    }
+
     /// Another document: its page starts as a new one.
     pub fn restart(&mut self) {
         *self = Self {
@@ -175,12 +186,14 @@ impl SetupGroups {
     /// Open `group` of `setup` for a question of the page, once for each setup:
     /// the machine that it does not have, the stock that is only proposed, the
     /// workholding of a setup that holds nothing yet.
-    pub fn ask(&mut self, setup: &str, group: HomeGroup) {
+    /// True on the frame that first asks the question.
+    pub fn ask(&mut self, setup: &str, group: HomeGroup) -> bool {
         if self.asked.iter().any(|(s, g)| s == setup && *g == group) {
-            return;
+            return false;
         }
         self.asked.push((setup.to_owned(), group));
         self.set_open(group, true);
+        true
     }
 
     /// Forget the setups that are gone: a later one with the name starts new.
@@ -193,7 +206,8 @@ impl SetupGroups {
     /// `n` fixtures in `setup`. One more than at the last look is the user's
     /// last act: its group is the newest, so a page that gets too long folds
     /// another one.
-    pub fn saw_holding(&mut self, setup: &str, n: usize) {
+    /// True when a new fixture should be revealed.
+    pub fn saw_holding(&mut self, setup: &str, n: usize) -> bool {
         let grew = self.held.as_ref().is_some_and(|(s, was)| s == setup && n > *was);
         if self.held.as_ref().is_none_or(|(s, was)| s != setup || n != *was) {
             self.held = Some((setup.to_owned(), n));
@@ -201,6 +215,7 @@ impl SetupGroups {
         if grew {
             self.set_open(HomeGroup::Workholding, true);
         }
+        grew
     }
 
     /// The user goes to a target: its group opens, also when it is the one that was
@@ -219,6 +234,7 @@ impl SetupGroups {
         }
         self.seen = Some((target.clone(), setup.to_owned()));
         let group = asked(target)?;
+        self.focus_mill(Some(group));
         self.now.open = vec![group];
         Some(group)
     }

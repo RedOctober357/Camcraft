@@ -1,5 +1,5 @@
 //! The egui shell (M1.4.2 migration), selected with `--ui egui`.
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Graduated from the M1.4.1 spike binary: `shell` runs the loop, `world`
 //! collects the scene through the shared `crate::interact` law and holds the
 //! demo seed, `theme` carries the color tokens, `painted` is the draw-list
@@ -136,6 +136,7 @@ mod start_exit_rows; mod face_start_rows;
 mod hole_pick_row; // #6098: the Geometry tab's Pick holes row.
 mod turning_start_exit_rows;
 mod predrilled_page;
+pub(crate) mod milling;
 pub(crate) mod op_tabs;
 mod painted;
 mod sim_steps;

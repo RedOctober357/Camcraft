@@ -6,7 +6,7 @@
 //! changes that setup's machine through the same command and question as
 //! before.
 //! Provenance: our own design notes (flow v2 4.2a); no outside source.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::Ui;
 
 use crate::state::State;
@@ -17,7 +17,7 @@ pub(crate) const SHOW_MACHINE_TYPE: &str = "Show machine type on the ribbon";
 /// The caption of the button for the active setup's machine kind, or `None`
 /// when the preference is off (the list is then closed too).
 pub(super) fn caption(state: &mut State) -> Option<&'static str> {
-    if !state.session_prefs.library.show_machine_type {
+    if !state.session_prefs.library.show_machine_type && !super::super::milling::enabled(state) {
         state.ribbon_view.mode_open = false;
         return None;
     }
@@ -29,7 +29,7 @@ pub(super) fn caption(state: &mut State) -> Option<&'static str> {
 pub(crate) fn row(ui: &mut Ui, state: &mut State) {
     let mut on = state.session_prefs.library.show_machine_type;
     let changed = solidcraft_ui_kit::checkbox(ui, SHOW_MACHINE_TYPE, &mut on)
-        .on_hover_text("A button at the left of the ribbon names the machine type of the active setup and changes its machine")
+        .on_hover_text("Show the machine type on the standard ribbon. The tabbed milling workspace always shows its machine selector.")
         .changed();
     if changed {
         state.session_prefs.library.show_machine_type = on;

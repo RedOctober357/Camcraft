@@ -2,7 +2,7 @@
 //! the SAME `shell_layout` the window runs, not a test-local reconstitution.
 //! (This is why they live in the lib, cfg(test): the point is to run the
 //! shipping code; the spike's bin-local tests retire with the bin.)
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Ported from the spike's tests: `egui_frames_run` (8 frames, seeded
 //! document survives the round trip), with M-b's browser pane,
 //! `click_toggles_view_state` (a real pointer event on a real checkbox),
@@ -62,6 +62,7 @@ mod choice_surfaces;
 mod gpu_meshes;
 mod source_size;
 mod viewport_placeholder;
+mod mill_workspace;
 mod faint_ink;
 mod face_origin;
 mod equal_steps_rows;

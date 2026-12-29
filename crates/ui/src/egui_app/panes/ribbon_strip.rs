@@ -4,7 +4,7 @@
 //! families of the active setup's machine, and Run at a fixed place at the
 //! right (flow slice 20). A folded ribbon shows the names of the groups only.
 //! Our own design notes (flow v1 2.2, flow v2 4.2).
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::{Rect, Sense, Ui};
 use solidcraft_ui_kit::ribbon as kit;
 
@@ -65,7 +65,10 @@ pub fn ribbon(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconS
     // #5499: S puts the focus in the command search (no text field typing).
     super::ribbon_search_ui::take_key(ui, state);
     let was_open = open_menu(ui, state, base);
-    let facts = RowFacts::read(state);
+    let mut facts = RowFacts::read(state);
+    if super::super::milling::enabled(state) {
+        super::super::milling::ribbon::arrange(&mut facts.families);
+    }
     let left = super::mode_button::mode(ui, state, pal, rect);
     let room = Rect::from_min_max(egui::pos2(left, rect.top()), rect.max);
     let drawn = if state.ribbon_view.folded {
@@ -92,7 +95,11 @@ fn rows(ui: &mut Ui, state: &mut State, (pal, icons, base): (&Tokens, Option<&Ic
     let left = Rect::from_min_max(body.min, egui::pos2(split, body.bottom()));
     let right = Rect::from_min_max(egui::pos2(split, body.top()), body.max);
     let setup_w = left_groups(facts, &[]).first().map_or(0.0, |g| kit::panel_width(&widths_of(&painter, g)) + kit::PANEL_GAP);
-    let counts = fitted(ui, &facts.families, left.width() - ROW_TAIL - setup_w);
+    let mut counts = fitted(ui, &facts.families, left.width() - ROW_TAIL - setup_w);
+    if super::super::milling::enabled(state) {
+        let pinned = camcraft_app::ribbon::pinned_of(&state.world);
+        super::super::milling::ribbon::limit(&facts.families, &pinned, &mut counts);
+    }
     let mut drawn = row(ui, state, pal, icons, base, left, &left_groups(facts, &counts));
     ui.painter().line_segment(
         [egui::pos2(split, body.top() + 4.0), egui::pos2(split, body.bottom() - 3.0)],

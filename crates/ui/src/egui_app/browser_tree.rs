@@ -12,7 +12,7 @@
 //! them (`browser_kit`) and the click law is `browser_pane`.
 //! Provenance: our own tree layout (issue #343, the maintainer's node
 //! list; flow design v1, 2.3); no HSMWorks material consulted.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use camcraft_app::model;
 use camcraft_app::tools::ToolKind;
 use camcraft_app::{setup, setup_mount};
@@ -224,12 +224,13 @@ fn setup_rows(state: &State, t: &UiTarget, name: &str, radio: Option<bool>, rows
     if let Some(row) = rows.last_mut() {
         row.subtitle = match inside {
             Some(what) => format!("{what} is marked"),
-            None => format!("{} \u{b7} {post}", setup_mount::machine_label(&mount)),
+            None => super::milling::setup_line(state, ctx, &setup_mount::machine_label(&mount), &post),
         };
         // revD (#5498): a setup without a machine has a warning mark.
         if machine_missing(&mount) {
             row.state = Some(RowState {
                 word: "no machine",
+                cutter: None,
                 tone: Tone::Warn,
                 glyph: None,
                 hover: "No machine - see Issues".to_owned(), // #6300: the reason is an Issues row (setup_rows)
@@ -331,7 +332,8 @@ fn op_row(
     leaves: &mut Vec<Leaf>,
 ) {
     let w = &state.world;
-    let (kind, icon) = model::operation_of(w, entity)
+    let operation = model::operation_of(w, entity);
+    let (kind, icon) = operation.as_ref()
         .map(|op| {
             let k = op.params.kind();
             (k.to_string(), op_icon(k))
@@ -345,7 +347,7 @@ fn op_row(
     };
     // #110: a stop / home after the operation says so on the row; that it is
     // suppressed is its state word.
-    let flow = model::operation_of(w, entity).map_or_else(String::new, |op| {
+    let flow = operation.as_ref().map_or_else(String::new, |op| {
         let mut s = String::new();
         if !op.after.is_default() {
             s.push_str("  then ");
@@ -363,6 +365,9 @@ fn op_row(
     let est = crate::operation_state::estimate_text(w, entity, op_state.word).map_or_else(String::new, |t| format!("  {t}"));
     let suffix = format!("{v2}{review}{warn_text}{flow}{est}").trim_start().to_owned();
     let mut state_col = row_state(op_state.word, &kind);
+    if let Some(op) = operation.as_ref() {
+        super::milling::assignment(state, op, &mut state_col);
+    }
     // #661 section 7: warnings or a review ask mark a quiet row too.
     if state_col.tone == Tone::Quiet && (op_state.warnings > 0 || !review.is_empty()) {
         state_col.tone = Tone::Warn;

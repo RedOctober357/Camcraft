@@ -1,6 +1,6 @@
 //! Building a fresh State: State::new and its Default (#6203 split).
 //! Provenance: our own app state, moved out of state.rs along its domain seams (#6203).
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use super::*;
 
 impl State {
@@ -240,7 +240,7 @@ impl State {
             // rows are furniture, not live filesystem polling (the
             // parse cache re-stats per file on the sync's change edge).
             theme_paths: themes.map(|dir| theme_files::discover(&dir).0).unwrap_or_default(),
-            theme_key: ThemeRef::Dark,
+            theme_key: (ThemeRef::Dark, None),
             ui_synced_doc: 0,
             op_synced: (String::new(), 0),
             follow: Default::default(),

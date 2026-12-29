@@ -13,7 +13,7 @@
 //! Provenance: our own code, specced from our design note on the panel
 //! layout check (2026-12-02, section 6) and the public API of the
 //! SolidCraft UI kit and panel-layout crates; no HSMWorks material involved.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 mod below_view;
 mod cards;
 mod convert;
@@ -107,6 +107,8 @@ pub(crate) struct Workspace {
     issues_pill: solidcraft_ui_kit::StatusPresentation,
     /// The card below the view (#7534): frame memory, never saved.
     zone: below_view::BelowView,
+    // Last automatic widths, discarded on a manual resize or layout load.
+    auto_sides: Option<[f32; 2]>,
 }
 
 impl Workspace {
@@ -129,12 +131,13 @@ impl Workspace {
             on_simulate: false,
             issues_pill: Default::default(),
             zone: Default::default(),
+            auto_sides: None,
         }
     }
 
     /// The default layout: Browser | view | Properties.
     pub(crate) fn default_layout() -> Self {
-        Self::over(places::default_layout())
+        Self { auto_sides: Some(places::NATIVE_SIDES), ..Self::over(places::default_layout()) }
     }
 
     /// The layout the window starts with (#2339): the last setup the user
@@ -168,6 +171,7 @@ impl Workspace {
     /// Swap the whole placement (a loaded setup). The folds start over:
     /// the fold law reads them from the collapsed cards.
     fn replace(&mut self, layout: Layout) -> Result<(), String> {
+        self.auto_sides = None;
         self.folds.clear();
         self.zone.forget();
         match self.engine.as_mut() {
@@ -181,6 +185,7 @@ impl Workspace {
 
     /// The default layout back, every card unfolded.
     fn reset(&mut self) {
+        self.auto_sides = Some(places::NATIVE_SIDES);
         self.folds.clear();
         self.zone.forget();
         let result = places::default_layout().and_then(|l| match self.engine.as_mut() {

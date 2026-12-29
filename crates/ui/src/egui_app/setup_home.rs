@@ -4,7 +4,7 @@
 //! selection. A group hosts the body of the page that it replaces, so each
 //! control queues the same undoable command as before; the page itself has no
 //! command, only its open groups (`setup_groups`, view state).
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! The headers are the checklist of the setup (flow slice 8): a tick, a ring for
 //! what is not set yet, "!" where an Issues row points, a dash for an optional
 //! group that is empty, and one line of facts while the group is folded.
@@ -32,6 +32,7 @@ use super::op_page::groups::{self, Check, Marks};
 use super::theme::Tokens;
 
 mod bodies;
+mod mill;
 pub(super) mod part_turn;
 pub(super) mod checklist;
 pub(super) mod menu;
@@ -97,24 +98,26 @@ fn setup_of(state: &State, target: &UiTarget) -> Option<String> {
 
 /// Open the group of the first question that the setup leaves open, unless the
 /// user came for one group.
-fn ask(state: &mut State, target: &UiTarget, ctx: Option<&str>) {
+fn ask(state: &mut State, target: &UiTarget, ctx: Option<&str>) -> Option<HomeGroup> {
     let name = ctx.unwrap_or_default();
     let names = setup::names(&state.world);
     state.setup_groups.retain_setups(|n| n.is_empty() || names.iter().any(|s| s == n));
     let holds = camcraft_app::fixture::tagged(&state.world, ctx).len();
-    state.setup_groups.saw_holding(name, holds);
+    let added = state.setup_groups.saw_holding(name, holds).then_some(HomeGroup::Workholding);
     if !SetupGroups::is_whole(target) {
-        return;
+        return added;
     }
-    if checklist::machine(state, ctx).0 == Check::Open {
-        state.setup_groups.ask(name, HomeGroup::Machine);
+    let group = if checklist::machine(state, ctx).0 == Check::Open {
+        HomeGroup::Machine
     } else if camcraft_app::stock_proposal::of_setup(&state.world, ctx) {
-        // Then the stock that waits for its yes.
-        state.setup_groups.ask(name, HomeGroup::Stock);
+        HomeGroup::Stock
     } else if holds == 0 {
-        // With the machine chosen, holding the part is the next step.
-        state.setup_groups.ask(name, HomeGroup::Workholding);
-    }
+        HomeGroup::Workholding
+    } else {
+        return added;
+    };
+    let first = state.setup_groups.ask(name, group);
+    added.or(first.then_some(group))
 }
 
 /// Draw the page for `target`: the setup, or the group that the target names.
@@ -125,9 +128,14 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &UiTarget, pal: &Toke
     let ctx = name.as_deref();
     state.setup_groups.armed = crate::pick_collectors::current(state).and_then(crate::pick_collectors::Collector::group);
     let to = state.setup_groups.follow(target, ctx.unwrap_or_default());
-    ask(state, target, ctx);
+    let prompt = ask(state, target, ctx);
     menu::header(ui, state, ctx, pal);
-    ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+    let focused = mill::strip(ui, state, ctx, to, prompt, pal);
+    let mut area = ScrollArea::vertical();
+    if let Some(section) = focused {
+        area = area.id_salt(("setup_section", ctx, section));
+    }
+    area.auto_shrink([false, false]).show(ui, |ui| {
         // #3390: keep the gap that the scroll bar needs on the right.
         layout::keep_scroll_gutter(ui, 120.0);
         if !super::setup_pages::editable(ui, state, ctx) {
@@ -140,11 +148,19 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &UiTarget, pal: &Toke
         // Where each open group stands this frame (the fold rule below).
         let mut spans: Vec<(crate::setup_groups::HomeGroup, std::ops::Range<f32>)> = Vec::new();
         for group in groups_for(part_in_spindle::work_kind(&state.world, ctx)) {
+            if focused.is_some_and(|section| section != group.id) {
+                continue;
+            }
             let top = ui.cursor().top();
             let open = state.setup_groups.is_open(group.id);
             let (check, summary) = (group.fact)(state, ctx);
             let lines = (group.says)(ui, state, ctx);
             let check = if lines.is_empty() || check == Check::Issue { check } else { Check::Look };
+            if focused.is_some() {
+                mill::summary(ui, group, check, &summary, pal, warn);
+                ui.push_id(group.title, |ui| body(ui, state, ctx, group, lines));
+                return;
+            }
             let r = groups::header(ui, pal, warn, group.title, &summary, &Marks { warn: None, field: false, check: Some(check) }, open);
             // The ribbon and the Browser have a "Stock" and a "Tools" too.
             let name = group_name(group.title);

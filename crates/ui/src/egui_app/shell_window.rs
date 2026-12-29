@@ -7,7 +7,7 @@
 //! the winit `ApplicationHandler`.
 //! Provenance: our own code, moved unchanged from shell.rs (M-a, from our
 //! own spike), specced from the winit/egui-winit/egui-wgpu docs.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use std::sync::Arc;
 
 use winit::dpi::{LogicalSize, PhysicalSize};
@@ -120,6 +120,7 @@ impl Shell {
         state.load_view();
         // #877: the user's theme and colour-vision mode, read once.
         state.load_prefs();
+        super::milling::desktop_defaults(&mut state);
         // Flow slice 5: the window opens on a document with a setup, on the
         // default machine that the preferences name.
         state.start_with_setup_quietly();

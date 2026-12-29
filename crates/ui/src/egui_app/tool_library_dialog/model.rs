@@ -6,7 +6,7 @@
 //! The finer RING facets and flute cuts affect only display (#4452).
 //! Our display model uses app::tool_body and the surface-of-revolution
 //! approach of app::tool_body_view::revolve.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -197,6 +197,18 @@ pub(super) fn stored(state: &State, row: &ToolRow, source: ToolSource) -> Option
         _ => (None, None),
     };
     Some(kept(&CARD, Key { holder: None, doc: None, cutter, body, tool: row.tool.clone() }))
+}
+
+/// The operation's assigned cutter uses its own cache so opening the
+/// library never evicts the cutter still visible behind it.
+pub(super) fn assigned(state: &State, tool: &Tool) -> Option<Rc<ToolModel>> {
+    thread_local! {
+        static ASSIGNED: Memo = const { RefCell::new(None) };
+    }
+    let e = model::find_by_name(&state.world, &state.op_ui.tool)?;
+    let cutter = tool_cutter::cutter_of(&state.world, &e);
+    let body = tool_body::body_of(&state.world, &e);
+    Some(kept(&ASSIGNED, Key { holder: None, doc: None, cutter, body, tool: tool.clone() }))
 }
 
 /// The model of `key`, built only when the entry in `memo` differs.

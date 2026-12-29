@@ -9,7 +9,7 @@
 //! to the per-user files (`prefs.json`, `view.json`), Cancel and Esc put
 //! it back. None is on the undo history (#877). This replaces the
 //! apply-at-once window of #3025. The app bar's gear opens it.
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Provenance: our own pages, written from the section list of issues
 //! #3025 and #4493; the window is SolidCraft's public kit component (MIT
 //! OR Apache-2.0 at the pinned rev; decision 655). Our own wording.
@@ -298,6 +298,7 @@ fn appearance(ui: &mut Ui, state: &mut State) {
     ui_scale_row(ui, state);
     reopen_last_project_row(ui, state);
     super::panes::machine_type_row(ui, state); // D32, slice 43c
+    super::milling::settings(ui, state);
     if let Some((_, cmd)) = chose_theme.and_then(|k| options.into_iter().nth(k)) {
         state.settings_pick(cmd);
     }
@@ -330,6 +331,7 @@ fn language_row(ui: &mut Ui, state: &mut State) {
 /// Restore page defaults on Appearance: the Dark theme, no colour-vision
 /// remap, a 100 % UI scale and "follow the system locale" for the language.
 fn appearance_defaults(state: &mut State) {
+    super::milling::reset(state);
     let d = camcraft_app::prefs::ViewPrefs::default();
     if theme_of(&state.session_prefs) != d.theme {
         state.settings_pick(CommandKind::SelectTheme(d.theme));

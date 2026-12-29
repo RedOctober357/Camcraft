@@ -7,7 +7,7 @@
 //! toolpath and Close secondary, Delete operation apart and marked destructive.
 //! Every change still rides `state.pending` / the command methods; tab
 //! and banner state are view state, never commands.
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Provenance: our own port of the M-c operation page (no vendor
 //! material, strings or layouts consulted).
 
@@ -32,6 +32,7 @@ mod header;
 pub(crate) use header::CHOOSE;
 pub(super) mod keys;
 mod menu;
+mod mill_tabs;
 mod page_fit;
 mod plan_b;
 mod summary;
@@ -63,6 +64,18 @@ const BAR_RESERVE: f32 = 112.0;
 /// The key of the action bar's measured height.
 const BAND: &str = "op_page";
 
+/// Whether this draft uses the mill layout. Issues can open operations
+/// outside the active setup, so inspect the operation's own setup too.
+pub(super) fn tabbed_milling(state: &State) -> bool {
+    use camcraft_app::world::EntityViewGet;
+
+    let w = &state.world;
+    let setup = model::find_by_name(w, &state.op_ui.name)
+        .and_then(|e| e.entity_view(w).try_get::<&Operation>(|op| op.setup.clone()))
+        .flatten();
+    mill_tabs::enabled(state, setup.as_deref())
+}
+
 pub(super) fn operation_page(ui: &mut Ui, state: &mut State, name: &str, pal: &Tokens) {
     let pane = ui.available_rect_before_wrap();
     state.sync_ops_ui();
@@ -91,8 +104,9 @@ fn draw_page(ui: &mut Ui, state: &mut State, name: &str, pal: &Tokens) {
     // active cursor: what the page echoes is what that operation's
     // generate will see.
     let live_setup = live.as_ref().and_then(|o| o.setup.clone());
-    // #5502: the Contour pilot draws the plan-B page (fold groups).
-    if crate::op_groups::plan_b(state.op_ui.params.kind()) {
+    // The milling layout shares the same fixed status, picks and actions
+    // for the multi-axis and probe pages that still have native sections.
+    if crate::op_groups::plan_b(state.op_ui.params.kind()) || mill_tabs::enabled(state, live_setup.as_deref()) {
         plan_b::page(ui, state, &target, &label, live.as_ref(), live_setup.as_deref(), pal);
         return;
     }

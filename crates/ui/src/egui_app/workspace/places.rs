@@ -6,7 +6,7 @@
 //! Provenance: our own code (the rules of #287, #667 and #5228, moved from
 //! the old dock seam), specced from the panel-layout crate's public API;
 //! no HSMWorks material involved.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use solidcraft_panel_layout::{
     Destination, InstanceId, Layout, Mutation, SectionId, SectionLocation, Section, Size, Zone,
 };
@@ -101,6 +101,45 @@ pub(super) fn is_shown(layout: &Layout, tab: &Tab) -> bool {
 pub(super) fn column_width(layout: &Layout, s: &Section) -> Option<f32> {
     let column = s.column.as_ref()?;
     layout.column(column).ok().map(|c| c.width)
+}
+
+pub(super) const NATIVE_SIDES: [f32; 2] = [BROWSER_WIDTH, PROPERTIES_WIDTH];
+
+/// Provide room for the labelled tabs and work offset on desktop displays.
+/// Only the two default columns follow the frame. Once the operator resizes
+/// either column or loads a layout, their own widths stay in charge.
+impl super::Workspace {
+    pub(in crate::egui_app) fn fit_milling(&mut self, mill: bool, available: f32) {
+        let Some(prior) = self.auto_sides else { return };
+        let desired = if mill && available.is_finite() {
+            [
+                (available * 0.20).round().clamp(BROWSER_WIDTH, 324.0),
+                (available * 0.27).round().clamp(PROPERTIES_WIDTH, 424.0),
+            ]
+        } else {
+            NATIVE_SIDES
+        };
+        if prior == desired || !self.folds.is_empty() {
+            return;
+        }
+        let Some(engine) = self.engine.as_mut() else { return };
+        let layout = engine.layout();
+        let mut steps = Vec::new();
+        for ((tab, last), width) in [Tab::Browser, Tab::Properties].iter().zip(prior).zip(desired) {
+            let Some(card) = section_of(layout, tab).filter(|s| !s.collapsed) else { return };
+            let Some(column) = card.column.clone() else { return };
+            if column_width(layout, card).is_none_or(|w| (w - last).abs() > 0.5) {
+                self.auto_sides = None;
+                return;
+            }
+            if last != width {
+                steps.push(Mutation::SetColumnWidth { column, width });
+            }
+        }
+        let result = engine.apply(steps);
+        self.auto_sides = result.is_ok().then_some(desired);
+        self.note(result);
+    }
 }
 
 /// Bring a closed panel back. #287: AI Chat and Debug info open

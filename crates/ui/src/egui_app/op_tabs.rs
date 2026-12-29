@@ -17,6 +17,7 @@
 //! `tests.rs` renders every kind's every section to prove the answer
 //! matches what the guards actually draw (both directions).
 //!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Provenance: our own code (the M1.4 tab bar, restored from our git
 //! history); no HSMWorks material involved.
 
@@ -35,7 +36,7 @@ pub(crate) const SEC_HEIGHTS: usize = 1;
 pub(crate) const SEC_PASSES: usize = 2;
 pub(crate) const SEC_LEADS: usize = 3;
 pub(crate) const SEC_FEEDS: usize = 4;
-pub(super) const SEC_MACHINE: usize = 5;
+pub(crate) const SEC_MACHINE: usize = 5;
 /// A plan-B fold group (#5502), not in `SECTIONS`: no tab and no icon.
 /// The Contour page's "Accuracy and output" group (Tolerance, Cutter
 /// compensation) is guarded by it.

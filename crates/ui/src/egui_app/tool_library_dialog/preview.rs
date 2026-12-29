@@ -5,7 +5,7 @@
 //!   the shared `tool_model_view`);
 //! - Side (#4336: the default): the to-scale side view with dimension
 //!   lines (`side_view`).
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! The maintainer asked to keep the 3D preview and to build on it ("as
 //! running weirdly shape tools requires models"). Display only: the view
 //! and its orbit are view state, and nothing here queues a command.
@@ -147,9 +147,38 @@ pub(crate) fn projects() -> u64 {
 /// The screen mesh of `mesh`, projected again only when the mesh, its
 /// parts, the rect, the orbit or the theme's part inks changed.
 fn projected(view: &View, mesh: &Arc<[Triangle]>, parts: &Arc<[Part]>, rect: Rect, orbit: &Orbit) -> Arc<egui::Mesh> {
+    project_in(&PROJ, view, mesh, parts, rect, orbit)
+}
+
+type Projection = RefCell<Option<(ProjKey, Arc<egui::Mesh>)>>;
+
+/// The same cutter and shank as the 3D library, with a fixed camera.
+/// A separate projection keeps the library and operation from fighting
+/// over the cached screen mesh while both are on screen.
+pub(super) fn thumbnail(ui: &Ui, rect: Rect, model: &ToolModel) -> bool {
+    thread_local! {
+        static THUMBNAIL: Projection = const { RefCell::new(None) };
+    }
+    let (mesh, parts, bounds) = model.shown(false, true);
+    if mesh.is_empty() {
+        return false;
+    }
+    let orbit = Orbit { yaw: 0.25, pitch: -0.66, ..Default::default() };
+    let Some(view) = View::fit(bounds.0, bounds.1, rect, &orbit) else { return false };
+    let mesh = project_in(&THUMBNAIL, &view, mesh, parts, rect, &orbit);
+    let p = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
+    p.rect_filled(rect, 4.0, tool_ground());
+    p.add(Shape::Mesh(mesh));
+    true
+}
+
+fn project_in(
+    cache: &'static std::thread::LocalKey<Projection>,
+    view: &View, mesh: &Arc<[Triangle]>, parts: &Arc<[Part]>, rect: Rect, orbit: &Orbit,
+) -> Arc<egui::Mesh> {
     let inks = PartInks::current();
     let key = ProjKey { mesh: Arc::clone(mesh), parts: Arc::clone(parts), rect, orbit: *orbit, inks };
-    PROJ.with(|p| {
+    cache.with(|p| {
         let mut p = p.borrow_mut();
         if let Some((k, v)) = p.as_ref()
             && k.same(&key)
