@@ -18,7 +18,7 @@ use solidcraft_ui_kit::{CardSurface, Column, Segments, Table, Text, catalog_foot
 
 use camcraft_app::post_library::{PostEntry, PostSource};
 use camcraft_app::schema::PostRef;
-use camcraft_app::{machine, posting, setup};
+use camcraft_app::{machine, post_source, posting, setup};
 
 use super::pane::TABS;
 use super::rows::{self, EXT, GROUPS, NAME, Row, SERVES, SOURCES, STAR, STATE, UNITS, USED, View};
@@ -70,10 +70,11 @@ fn blocked(e: &PostEntry, row: &Row, state: &State) -> Option<&'static str> {
     if row.missing {
         return Some("The file of this post is not in the post folder");
     }
-    if e.problem.is_some() {
-        return Some("This post refused to load");
-    }
-    let can_pin = state.post_owner().is_none() && camcraft_app::commands::SelectPost::can_pin(&state.world);
+    if e.problem.is_some() { return Some("This post refused to load"); }
+    let can_pin = match state.post_owner() {
+        Some(owner) => post_source::of_setup(&state.world, Some(&owner)) == post_source::PostSource::Machine,
+        None => camcraft_app::commands::SelectPost::can_pin(&state.world),
+    };
     (!can_pin && current_id(state).as_deref() == Some(e.id.as_str())).then_some("It is this setup's post already")
 }
 

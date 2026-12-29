@@ -191,6 +191,28 @@ fn the_page_opens_on_the_setups_post_which_a_setup_uses() {
 }
 
 #[test]
+fn use_for_can_pin_a_setups_machine_post_and_undo_restores_the_machine_choice() {
+    use camcraft_app::post_source::{self, PostSource};
+
+    let mut state = ShellUi::fresh().state;
+    state.run(CommandKind::CreateSetup { name: None, datum_from: None });
+    state.run(CommandKind::LoadBuiltinMachine("grblHAL 3-axis".into()));
+    assert_eq!(state.post_owner().as_deref(), Some("Setup2"));
+    lib::show(&mut state);
+    assert_eq!(state.post_pane.selected.as_deref(), Some("grblHAL"));
+    assert_eq!(post_source::of_setup(&state.world, Some("Setup2")), PostSource::Machine);
+    assert!(lib::gate(&mut state).ready());
+    lib::assign(&mut state);
+    state.drain_actions();
+    assert_eq!(post_source::of_setup(&state.world, Some("Setup2")), PostSource::User);
+    assert_eq!(post_source::of_setup(&state.world, Some("Setup1")), PostSource::Default);
+    assert!(!lib::gate(&mut state).ready());
+    state.run(CommandKind::Undo);
+    assert_eq!(post_source::of_setup(&state.world, Some("Setup2")), PostSource::Machine);
+    assert!(lib::gate(&mut state).ready());
+}
+
+#[test]
 fn an_unavailable_default_is_corrected_with_a_normal_library_choice() {
     let mut h = page_at(Vec2::new(1280.0, 720.0), false);
     assert!(off(&h, "Built-in"));
