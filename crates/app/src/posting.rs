@@ -1,5 +1,6 @@
 //! In-app posting: the live world to NC text, through the CPS
 //! architecture of [`crate::post`].
+//! Modified for RedOctober357/Camcraft to refuse an unresolved default post.
 //!
 //! Provenance: our own design; the three-file role split (script,
 //! machine, intermediate) per `docs/CNC-INTERMEDIATE.md` and
@@ -169,6 +170,16 @@ pub fn default_post_for(kind: crate::machine::Kind) -> PostRef {
     }
 }
 
+/// A reserved, unresolvable registry name. It travels with the project as
+/// a normal Named post. No failed preference path is saved or retried.
+pub(crate) const REQUIRED_POST: &str = "<post selection required>";
+
+/// The default failed and this setup still needs a real selection.
+#[must_use]
+pub fn needs_post(post: &PostRef) -> bool {
+    matches!(post, PostRef::Named(name) if name == REQUIRED_POST)
+}
+
 /// The registry name a post reference resolves to: the first entry
 /// for the bare built-in, the name itself for a named one, nothing
 /// for a file of the user's own (whose dialect nobody here can read).
@@ -176,6 +187,7 @@ pub fn default_post_for(kind: crate::machine::Kind) -> PostRef {
 pub fn post_name(post: &PostRef) -> Option<&str> {
     match post {
         PostRef::Builtin => BUILTINS.first().map(|(n, _)| *n),
+        PostRef::Named(n) if n == REQUIRED_POST => None,
         PostRef::Named(n) => Some(n.as_str()),
         PostRef::File(_) => None,
     }
@@ -289,6 +301,9 @@ pub fn post_label(world: &World) -> String {
 /// [`post_label`] for any post reference (#343: a setup's own post).
 #[must_use]
 pub fn post_ref_label(post: &PostRef) -> String {
+    if needs_post(post) {
+        return "Select a post".to_owned();
+    }
     match post.clone() {
         PostRef::Builtin => match BUILTINS.first() {
             Some((name, _)) => format!("{name} (built-in)"),
@@ -336,6 +351,9 @@ pub fn script_source(world: &World) -> Result<(String, String), String> {
 
 /// [`script_source`] for any post reference (#388: a mount's own).
 pub fn script_of(post: &PostRef) -> Result<(String, String), String> {
+    if needs_post(post) {
+        return Err("Select a post for this setup before exporting.".to_owned());
+    }
     match post.clone() {
         PostRef::Builtin => {
             let (name, _) = BUILTINS.first().ok_or_else(|| "the built-in post registry is empty".to_owned())?;

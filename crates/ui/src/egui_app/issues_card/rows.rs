@@ -6,6 +6,7 @@
 //! A row only reports: the post gate decides alone, and a row that says
 //! "failed" stays until the gate passes.
 //! Provenance: our own code; no HSMWorks material involved.
+//! Modified for RedOctober357/Camcraft to identify every setup that still needs a post.
 
 use std::sync::Arc;
 
@@ -273,6 +274,17 @@ fn setup_rows(state: &State, out: &mut Vec<IssueRow>) {
         if names.is_empty() { vec![None] } else { names.iter().map(|n| Some(n.as_str())).collect() };
     let many = contexts.len() > 1;
     for ctx in contexts {
+        let post = setup_mount::post_of(w, ctx);
+        if camcraft_app::posting::needs_post(&post) {
+            let which = ctx.unwrap_or("this setup");
+            let mut cause = format!("Select a post for {which} before exporting.");
+            if let Some(reason) = state.issues_view.reasons.get(crate::status_reasons::DEFAULT_POST) {
+                cause.push(' ');
+                cause.push_str(reason);
+            }
+            let fix = Fix::ChoosePost(ctx.unwrap_or_default().to_owned());
+            out.push(IssueRow { say: Say::stops(), ..row(Level::Failed, cause, fix) });
+        }
         let (path, machine) = setup_mount::machine_of(w, ctx);
         if machine.is_none() && path.is_empty() {
             let which = match ctx {
@@ -283,7 +295,6 @@ fn setup_rows(state: &State, out: &mut Vec<IssueRow>) {
             out.push(row(Level::Note, cause, Fix::ChooseMachine(ctx.unwrap_or_default().to_owned())));
             continue;
         }
-        let post = setup_mount::post_of(w, ctx);
         if let Some(msg) = camcraft_app::posting::post_mismatch_warning(&machine, Some(&post), "") {
             let cause = match ctx {
                 Some(n) if many => format!("{n}: {msg}"),

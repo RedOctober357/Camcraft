@@ -2,7 +2,7 @@
 //! shell: its layout at the two small screens, the state words, the commands
 //! behind its controls, the stars and the default, and its frame cost.
 //! Provenance: our own window law; no HSMWorks material involved.
-//!
+//! Modified for RedOctober357/Camcraft to honor the default post on new jobs.
 //! Gate map: covers ui::egui_app::post_process_window and
 //! app::post_library.
 
@@ -190,6 +190,29 @@ fn the_page_opens_on_the_setups_post_which_a_setup_uses() {
     assert_eq!(v.row(&id).map(|(_, r)| r.cells[4].as_str()), Some("1"));
 }
 
+#[test]
+fn an_unavailable_default_is_corrected_with_a_normal_library_choice() {
+    let mut h = page_at(Vec2::new(1280.0, 720.0), false);
+    assert!(off(&h, "Built-in"));
+    assert!(off(&h, "Use for Setup1"));
+    let state = &mut h.state_mut().state;
+    state.session_prefs.library.default_post = Some("missing fixture".into());
+    state.start_with_default_post();
+    state.post_pane.selected = None;
+    h.run_steps(3);
+    assert!(off(&h, "Built-in"));
+    assert!(off(&h, "Use for Setup1"));
+    assert_eq!(posting::post_label(&h.state().state.world), "Select a post");
+    click_post(&mut h, "Fanuc");
+    assert!(!off(&h, "Use for Setup1"));
+    h.get_by_role_and_label(Role::Button, "Use for Setup1").click();
+    h.run_steps(3);
+    let state = &h.state().state;
+    assert_eq!(camcraft_app::post_source::document(&state.world), camcraft_app::post_source::PostSource::User);
+    assert_eq!(posting::post_name(&posting::post_of(&state.world)), Some("Fanuc"));
+    assert!(state.issues_view.reasons.get(crate::status_reasons::DEFAULT_POST).is_none());
+}
+
 /// A script that does not load is a refused row, shut for "Use for"; a good
 /// script of the folder is a user script, used through `SelectPostFile`.
 #[test]
@@ -212,6 +235,7 @@ fn a_user_script_loads_or_is_refused_by_name() {
     h.state_mut().state.post_pane.selected = Some(id(&bad));
     h.run_steps(3);
     assert!(off(&h, "Use for Setup1"), "a refused script cannot be used");
+    assert!(off(&h, "Set as default"), "a refused script cannot seed future projects");
     assert!(h.query_all_by_label_contains(REFUSED).count() >= 1, "the card and the row say {REFUSED}");
     h.state_mut().state.post_pane.selected = Some(id(&good));
     h.run_steps(3);
@@ -280,6 +304,11 @@ fn a_star_and_the_default_are_marks_not_commands() {
     assert!(off(&h, "Set as default"));
     assert_eq!(queue(&h), "[]");
     assert!(view(&h).row(mill).is_some_and(|(_, r)| r.cells[5] == format!("{BUILT_IN} (default)")));
+    let state = &mut h.state_mut().state;
+    assert_ne!(posting::post_name(&posting::post_of(&state.world)), Some(mill), "the current setup is untouched");
+    state.run(CommandKind::NewDocument);
+    assert_eq!(posting::post_name(&posting::post_of(&state.world)), Some(mill), "a new project uses the preference");
+    assert!(!state.history.is_dirty());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

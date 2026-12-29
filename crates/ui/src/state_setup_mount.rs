@@ -11,7 +11,7 @@
 //! the others (wrong travel and spindle refusals). Every arm is one
 //! undoable command, and a refusal names itself on the status line.
 //! Provenance: our own routing law (issues #343, #1515); no vendor material consulted.
-
+// Modified for RedOctober357/Camcraft to honor the default post on new jobs.
 #[path = "state_first_setup.rs"]
 mod first_setup;
 
@@ -138,6 +138,7 @@ impl State {
             Ok(()) => {
                 self.doc_version += 1;
                 self.machine_editor = None;
+                self.clear_resolved_post_notice();
                 let whose = self.machine_owner().map_or_else(String::new, |s| format!(" ({s})"));
                 *self.status = format!("{done}{whose}");
                 true
@@ -199,6 +200,7 @@ impl State {
         match executed {
             Ok(()) => {
                 self.doc_version += 1;
+                self.clear_resolved_post_notice();
                 *self.status = format!("post: {}", posting::post_label(&self.world));
             }
             Err(err) => self.refuse(ErrorScope::Setup, format!("post not selected: {err}")),

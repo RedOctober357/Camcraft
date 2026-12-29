@@ -2,7 +2,7 @@
 //! at run time through `camcraft_post::data_dir` (#2282): the desktop
 //! executable holds no compiled-in post script or machine file. The
 //! browser build (`wasm32`) has no disk and keeps a compiled-in copy.
-//!
+//! Modified for RedOctober357/Camcraft to honor the default post on new jobs.
 //! Provenance: our own registry; the file layout is the release
 //! packages' `assets/posts` and `assets/machines` beside the executable.
 
@@ -275,7 +275,12 @@ fn read_scans() -> Scans {
         Ok(dir) => camcraft_post::data_scan::scan_folder(dir, ext, table, hidden),
         Err(why) => FolderScan { problem: Some(why), ..FolderScan::default() },
     };
-    let posts = one(post_dir(), "cps", BUILTINS, &[]);
+    let mut posts = one(post_dir(), "cps", BUILTINS, &[]);
+    if let Some(dir) = crate::post_store::user_dir()
+        && post_dir().dir().ok() != Some(dir.as_path())
+    {
+        crate::post_store::user_scan::include(&mut posts, &dir);
+    }
     let machines = one(machine_dir(), "mch", MACHINES, &[DEFAULT_MCH_FILE]);
     for (kind, s) in [("posts", &posts), ("machines", &machines)] {
         for note in &s.skipped {

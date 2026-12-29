@@ -5,13 +5,15 @@
 //! The area keys are fixed. Default machine notices follow the setup
 //! that was created without a machine.
 //! Provenance: our own code; no HSMWorks material involved.
-
+// Modified for RedOctober357/Camcraft to honor the default post on new jobs.
 use std::cell::{Ref, RefCell};
 use std::collections::BTreeMap;
 
 use camcraft_app::{model, setup, setup_mount};
 
 use crate::state::State;
+
+pub(crate) const DEFAULT_POST: &str = "Default post";
 
 #[cfg(test)]
 #[path = "status_reasons_tests.rs"]
@@ -126,8 +128,8 @@ impl StatusReasons {
     /// others (MCP server, CLI link, panel setup, panel layout, ribbon,
     /// browser, machine and post files) belong to the window or the user:
     /// a new or opened document does not hide them.
-    const DOCUMENT_AREAS: [&'static str; 8] =
-        ["Open", "Save", "Export", "Drop", "Delete", "Deviate", "Post warning", "STEP import"];
+    const DOCUMENT_AREAS: [&'static str; 9] =
+        ["Open", "Save", "Export", "Drop", "Delete", "Deviate", "Post warning", "STEP import", DEFAULT_POST];
 
     pub(crate) fn clear_document(&mut self) {
         self.by_area.retain(|area, _| !Self::DOCUMENT_AREAS.contains(area));

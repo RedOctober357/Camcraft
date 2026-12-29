@@ -1,6 +1,7 @@
 //! Lightweight header metadata for user and unbundled `.cps` files in
 //! `FolderScan::extra` (#6077): reads `serves`, `capabilities`, `wireEdm`,
 //! and `description` without running the JS engine, cached per `scan_reads`.
+//! Modified for RedOctober357/Camcraft to recheck the selected default on each new job.
 //!
 //! Provenance: our own header reader over the `.cps` manifest grammar in
 //! `assets/posts/AGENTS.md`; no vendor material.
@@ -43,9 +44,10 @@ fn cache() -> &'static Mutex<HashMap<PathBuf, (u64, ExtraMeta)>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn meta_for(path: &Path) -> ExtraMeta {
+fn meta_for(path: &Path, refresh: bool) -> ExtraMeta {
     let reads = posting::scan_reads();
-    if let Ok(guard) = cache().lock()
+    if !refresh
+        && let Ok(guard) = cache().lock()
         && let Some((stamp, meta)) = guard.get(path)
         && *stamp == reads
     {
@@ -61,7 +63,16 @@ fn meta_for(path: &Path) -> ExtraMeta {
 
 /// Why the `.cps` file at `path` does not match `filter`; `None`: it matches.
 pub(super) fn why_not_extra(path: &Path, filter: &MachineFilter) -> Option<Mismatch> {
-    let meta = meta_for(path);
+    mismatch(meta_for(path, false), filter)
+}
+
+/// Recheck only this file. A script may have changed on disk while the
+/// cached library list remained open.
+pub(super) fn why_not_default(path: &Path, filter: &MachineFilter) -> Option<Mismatch> {
+    mismatch(meta_for(path, true), filter)
+}
+
+fn mismatch(meta: ExtraMeta, filter: &MachineFilter) -> Option<Mismatch> {
     let kind_ok = filter.kind.is_none_or(|k| meta.kind_ok(k));
     why_not_spec(filter, kind_ok, Some(meta.spec))
 }

@@ -9,7 +9,7 @@
 //! under it shows the others, which stay usable (#6077, `post_pick`).
 //! Provenance: our own page over the SolidCraft kit's public controls; no
 //! HSMWorks material involved.
-
+// Modified for RedOctober357/Camcraft to honor the default post on new jobs.
 use std::path::PathBuf;
 
 use egui::{Align, Rect, ScrollArea, Ui};
@@ -73,7 +73,8 @@ fn blocked(e: &PostEntry, row: &Row, state: &State) -> Option<&'static str> {
     if e.problem.is_some() {
         return Some("This post refused to load");
     }
-    (current_id(state).as_deref() == Some(e.id.as_str())).then_some("It is this setup's post already")
+    let can_pin = state.post_owner().is_none() && camcraft_app::commands::SelectPost::can_pin(&state.world);
+    (!can_pin && current_id(state).as_deref() == Some(e.id.as_str())).then_some("It is this setup's post already")
 }
 
 /// Why `e` does not match the mounted machine, in words. It does not shut the
@@ -372,20 +373,26 @@ pub(crate) fn actions(ui: &mut Ui, state: &mut State) {
     let is_file = matches!(posting::post_of(&state.world), PostRef::File(_));
     if button_enabled(ui, is_file, "Built-in")
         .on_hover_text("Go back to the shipped default post")
-        .on_disabled_hover_text("The setup uses a shipped post already")
+        .on_disabled_hover_text("Choose a shipped post from the list")
         .clicked()
     {
         state.pending.push_back(CommandKind::SelectPostBuiltin);
     }
-    let id = state.post_pane.selected_entry().map(|e| e.id.clone());
-    let already = id.is_some() && state.session_prefs.library.default_post == id;
-    let why = if already { "It is the default already" } else { "Select a post first" };
-    if button_enabled(ui, id.is_some() && !already, "Set as default")
-        .on_hover_text("Mark the selected post as the default of the library")
-        .on_disabled_hover_text(why)
+    let entry = state.post_pane.selected_entry();
+    let why = match entry {
+        None => Some("Select a post first"),
+        Some(e) if e.problem.is_some() => Some("This post refused to load"),
+        Some(e) if e.source == PostSource::Session => Some("This post is available only in this session"),
+        Some(e) if e.serves.is_none() => Some("A default post must declare the machines it serves"),
+        Some(e) if state.session_prefs.library.default_post.as_ref() == Some(&e.id) => Some("It is the default already"),
+        _ => None,
+    };
+    if button_enabled(ui, why.is_none(), "Set as default")
+        .on_hover_text("Use this post for new projects when it matches and the machine has no post of its own")
+        .on_disabled_hover_text(why.unwrap_or_default())
         .clicked()
     {
-        state.session_prefs.library.default_post = id;
+        state.session_prefs.library.default_post = entry.map(|e| e.id.clone());
         state.persist_prefs();
     }
 }

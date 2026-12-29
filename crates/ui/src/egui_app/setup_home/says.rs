@@ -4,6 +4,7 @@
 //! fold that is closed over its control, so no fold hides one, and a header has no tick
 //! while its function says something.
 //! Provenance: our own page design; no vendor material.
+//! Modified for RedOctober357/Camcraft to distinguish an unselected post from a removed one.
 
 use egui::Ui;
 
@@ -58,8 +59,12 @@ fn once(lines: impl IntoIterator<Item = Line>) -> Vec<Line> {
 /// A post by a name that this version does not have, and one that is not of the machine.
 pub(super) fn machine(_: &Ui, state: &mut State, ctx: Option<&str>) -> Vec<Line> {
     let post = setup_mount::post_of(&state.world, ctx);
-    let gone = matches!(&post, PostRef::Named(name) if !posting::BUILTINS.iter().any(|(n, _)| n == name));
-    let gone = gone.then(|| format!("Post {}: this version does not have it. Choose another post.", posting::post_ref_label(&post)));
+    let gone = if posting::needs_post(&post) {
+        Some("Select a post before exporting.".to_owned())
+    } else {
+        let missing = matches!(&post, PostRef::Named(name) if !posting::BUILTINS.iter().any(|(n, _)| n == name));
+        missing.then(|| format!("Post {}: this version does not have it. Choose another post.", posting::post_ref_label(&post)))
+    };
     let rows = checklist::machine_issues(state, ctx);
     once(gone.into_iter().chain(checklist::post_misfit(state, ctx)).map(header).chain(rows.iter().map(issue)))
 }

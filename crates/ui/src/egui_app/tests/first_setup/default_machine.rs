@@ -1,6 +1,6 @@
 //! Default machine selection through the existing setup action.
 //! Provenance: our own setup and machine library behavior (#6570).
-
+// Modified for RedOctober357/Camcraft to honor the default post on new jobs.
 use camcraft_app::commands::{
     AddTool, CreateOperation, EditOperationParams, GenerateOperation, SelectPost, SetStock,
 };
@@ -371,10 +371,16 @@ fn a_default_machine_without_its_own_post_does_not_take_the_preference_post() {
     let (mut state, folder) = user_machine(model, -10, None);
     state.session_prefs.library.default_post = Some("grblHAL".into());
     create(&mut state);
-    std::fs::remove_dir_all(folder).expect("remove fixture folder");
     let mount = setup_mount::machine_of(&state.world, Some("Setup1"));
     assert_eq!(mount.1.as_ref().map(|m| m.model.as_str()), Some(model));
     assert_eq!(setup_mount::post_of(&state.world, Some("Setup1")), PostRef::Builtin);
+    // A new document can use the preference. Adding a setup above cannot
+    // apply it retroactively to an existing document.
+    state.run(CommandKind::NewDocument);
+    std::fs::remove_dir_all(folder).expect("remove fixture folder");
+    let mount = setup_mount::machine_of(&state.world, Some("Setup1"));
+    assert_eq!(mount.1.as_ref().map(|m| m.model.as_str()), Some(model));
+    assert_eq!(setup_mount::post_of(&state.world, Some("Setup1")), PostRef::Named("grblHAL".into()));
 }
 
 #[test]

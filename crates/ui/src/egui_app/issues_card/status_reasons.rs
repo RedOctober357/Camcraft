@@ -5,6 +5,7 @@
 //! from `State::issues_view.reasons`. Default machine notices follow their
 //! setup. Each row has a Dismiss fix.
 //! Provenance: our own code; no HSMWorks material involved.
+//! Modified for RedOctober357/Camcraft to keep post refusals on the setups they affect.
 
 use super::rows::{Fix, IssueRow, Level};
 use crate::state::State;
@@ -15,6 +16,8 @@ pub(crate) fn rows(state: &State) -> Vec<IssueRow> {
     let mut out: Vec<IssueRow> = state
         .issues_view.reasons
         .iter()
+        // setup_rows attaches this detail to each unresolved post, including after Undo.
+        .filter(|(area, _)| *area != crate::status_reasons::DEFAULT_POST)
         .filter(|(area, _)| *area != "Post warning" || state.post_warning_current())
         .map(|(area, reason)| {
             let reason = reason.trim_end_matches('.');

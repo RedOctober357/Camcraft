@@ -1,8 +1,9 @@
 //! A new document in the window has a real setup from its first second
-//! (flow slice 5): `Setup1`, on the user's default machine. It is the state
+//! (flow slice 5): `Setup1`, on the user's default machine, with a library
+//! post when the machine doesn't already name one. It is the state
 //! that the document starts in, not an edit: no undo step, no unsaved
 //! change.
-//!
+//! Modified for RedOctober357/Camcraft to honor the default post on new jobs.
 //! A saved project that names no setup stays as it was saved: its one stock
 //! and its one work zero are its setup (`camcraft_app::setup`, the
 //! implicit-setup law), and it posts the same bytes. Some posts write the
@@ -15,12 +16,16 @@ use camcraft_app::commands::{CreateSetup, DeleteSetup, ImportModel};
 use camcraft_app::{setup, setup_mount, stock_proposal};
 
 use crate::state::{ErrorScope, SetupPage, State, UiTarget};
+use crate::status_reasons::DEFAULT_POST;
 
 impl State {
     /// The first setup of the blank document that File > New shows
     /// (`new_document`), and the status line that says it.
     pub(crate) fn start_new_document(&mut self) {
         self.start_with_setup();
+        if self.issues_view.reasons.get(DEFAULT_POST).is_some() {
+            return; // preserve the post refusal, which says nothing about the machine
+        }
         let refused = self.status.contains("See Issues");
         *self.status = match (setup::first(&self.world), refused) {
             (Some(name), true) => format!("new document - {name} has no machine. See Issues."),
@@ -40,9 +45,16 @@ impl State {
             return;
         }
         self.create_setup(None, None);
+        let refusal = self.status.contains("See Issues").then(|| self.status.to_string());
         // D38: a new project counts in the unit of the preferences.
         if self.session_prefs.library.new_project_inch {
             self.run(crate::state::CommandKind::SetUnits(camcraft_app::units::Unit::Inches));
+        }
+        if let Some(reason) = refusal {
+            *self.status = reason;
+        }
+        if setup::active(&self.world).is_some() {
+            self.start_with_default_post();
         }
         self.history.clear();
         self.setups_ui.started = Some(self.history.identity());
@@ -50,11 +62,11 @@ impl State {
 
     /// [`Self::start_with_setup`] of the document that the window opens with:
     /// the status line keeps what the start said (the theme folder), except
-    /// for a default machine that was refused.
+    /// for a default machine or post that was refused.
     pub(crate) fn start_with_setup_quietly(&mut self) {
         let said = self.status.to_string();
         self.start_with_setup();
-        if !self.status.contains("See Issues") {
+        if !self.status.contains("See Issues") && self.issues_view.reasons.get(DEFAULT_POST).is_none() {
             *self.status = said;
         }
     }

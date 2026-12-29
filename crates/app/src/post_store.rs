@@ -3,7 +3,7 @@
 //! folder scan, and the plain file name save that can only land inside
 //! that folder. Public, so that every app caller (MCP, the post editor
 //! of #2071) shares one store.
-//!
+//! Modified for RedOctober357/Camcraft to honor the default post on new jobs.
 //! Provenance: our own resolver, the same order as the user machines
 //! folder (`machine::store`, the #287 decision): `CAMCRAFT_POSTS`, else
 //! `<platform data dir>/camcraft/posts` from the platforms' published
@@ -183,6 +183,10 @@ pub fn user_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
     out.sort();
     Ok(out)
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "post_store_user_scan.rs"]
+pub(crate) mod user_scan;
 
 /// A plain file name made into a `.cps` path in `dir`. Refused when it
 /// is empty, names a folder (`/`, `\`, `:`), starts with a dot (hidden

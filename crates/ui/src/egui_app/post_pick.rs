@@ -6,7 +6,7 @@
 //! machine or post lacks match data, and keeps every post reachable via
 //! "Show all posts". The Library page of the Post process window draws the
 //! list (#6571); the setup page shows the selected text.
-//!
+//! Modified for RedOctober357/Camcraft to honor the default post on new jobs.
 //! Provenance: our own rule, from PR #2414 (post name resolution) and
 //! issue #6077 (machine-aware post filtering); no vendor material.
 
@@ -19,6 +19,8 @@ use camcraft_app::schema::PostRef;
 
 #[path = "post_pick_extra.rs"]
 mod extra;
+#[path = "post_pick_default.rs"]
+mod default_post;
 #[path = "post_pick_match.rs"]
 mod matching;
 
@@ -137,6 +139,7 @@ pub(super) fn choose<'a>(
         (Some(e), _, _) => e.label.clone(),
         (None, Some(e), _) => e.label.clone(),
         (None, None, Some(w)) => format!("{w} {MISSING}"),
+        (None, None, None) if posting::needs_post(current) => posting::post_ref_label(current),
         (None, None, None) => "custom".to_owned(),
     };
     PostChoice { entries, extra, text }
