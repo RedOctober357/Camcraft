@@ -3,7 +3,7 @@
 //! plane on Heights, the seek / measure numbers on Passes and Feeds,
 //! and the result action on Machine. Every value edits the page draft;
 //! Apply rides the command history (EditOperationParams, undoable).
-//!
+//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 //! Provenance: our own UI over our own probe parameters (touch-probe
 //! practice and NIST RS274NGC G38.2); no vendor material or text.
 
@@ -22,7 +22,7 @@ const MODES: [&str; 7] = [
 const DIRS: [&str; 5] = ["+X", "-X", "+Y", "-Y", "-Z"];
 const XDIRS: [&str; 2] = ["+X", "-X"];
 const YDIRS: [&str; 2] = ["+Y", "-Y"];
-const RESULTS: [&str; 7] = ["Report and stop", "Set G54", "Set G55", "Set G56", "Set G57", "Set G58", "Set G59"];
+pub(super) const RESULTS: [&str; 7] = ["Report and stop", "Set G54", "Set G55", "Set G56", "Set G57", "Set G58", "Set G59"];
 
 const MODE_OF: [ProbeMode; 7] = [
     ProbeMode::Face,

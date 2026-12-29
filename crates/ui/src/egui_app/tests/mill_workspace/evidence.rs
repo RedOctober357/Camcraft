@@ -56,6 +56,12 @@ fn render_mill_workspace() {
     } else {
         Vec2::new(1536.0, 940.0)
     };
+    let reference = std::env::var("CAMCRAFT_MILL_REFERENCE").unwrap_or_default();
+    if reference == "original" {
+        sh.state.session_prefs.library.tabbed_milling = Some(false);
+    } else if reference == "colors" {
+        sh.state.session_prefs.library.classic_mill_colors = true;
+    }
     let mut h = tabbed(sh, size);
     let gpu = crate::headless_gpu::device().expect("offscreen adapter");
     let capture = |h: &mut Harness<'static, ShellUi>, tag: &str| {
@@ -97,6 +103,9 @@ fn render_mill_workspace() {
     let kind = st.op_ui.params.kind();
     st.op_groups.show_only(kind, SEC_FEEDS);
     capture(&mut h, "tool");
+    if matches!(reference.as_str(), "original" | "colors") {
+        return;
+    }
     for (tab, tag) in [
         ("Geometry tab", "geometry"),
         ("Heights tab", "heights"),
@@ -212,4 +221,41 @@ fn installed_library_sample() {
             .adopt_loaded_document(project::load_document_text(&before).expect("reopen default"))
     );
     check_post(&sh.state, &id);
+    if let Ok(pair) = std::env::var("CAMCRAFT_MILL_OFFSET") {
+        let (digits, label) = pair.split_once('=').expect("number=label");
+        let n: u32 = digits.parse().expect("offset number");
+        let active = setup::active(&sh.state.world).expect("new setup");
+        let table = setup::work_offset_names(&sh.state.world, Some(&active));
+        if table.max > 12 && n > 1 {
+            crate::actions::target(&mut sh.state, UiTarget::Wcs);
+            let mut h = tabbed(sh, Vec2::new(1366.0, 768.0));
+            for term in [label, digits] {
+                h.get_by_role_and_label(Role::ComboBox, "Work offset")
+                    .click();
+                h.run_steps(3);
+                h.event(Event::Text(term.to_owned()));
+                h.run_steps(3);
+                assert_eq!(
+                    camcraft_app::setup_offsets::index(&h.state().state.world, Some(&active)),
+                    1
+                );
+                h.key_press(Key::Enter);
+                h.run_steps(4);
+                assert_eq!(
+                    camcraft_app::setup_offsets::index(&h.state().state.world, Some(&active)),
+                    n
+                );
+                h.state_mut().state.run(CommandKind::Undo);
+                h.run_steps(3);
+                assert_eq!(
+                    camcraft_app::setup_offsets::index(&h.state().state.world, Some(&active)),
+                    1
+                );
+                assert!(
+                    before == project::save_text(&h.state().state.world).expect("restored program")
+                );
+                eprintln!("Offset search, selection and undo passed for {term}");
+            }
+        }
+    }
 }

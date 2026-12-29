@@ -1,5 +1,5 @@
 //! Milling section navigation for the fork, based on CamCraft's operation table and draft model.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use camcraft_app::operation::{Family, OpType, Section};
 use egui::{Id, RichText, Ui};
 
@@ -199,6 +199,35 @@ fn native_section(ui: &mut Ui, state: &mut State, sec: usize, rows: &Rows<'_>) {
                 (OpType::Probe, _) => "Probe motion",
                 _ => "Cutting passes",
             };
+            // Show the requested result in full even in a pane where the
+            // combo has to shorten its text. A setup register and a probe
+            // destination are separate choices with different ranges.
+            if sec == SEC_MACHINE
+                && let camcraft_app::operation::OpParams::Probe { set_wcs, .. } =
+                    &state.op_ui.params
+            {
+                let setup = crate::gizmo_label::offset_words(&state.world, rows.setup);
+                let i = set_wcs.map_or(0, |n| usize::from(n) + 1);
+                let action = crate::egui_app::probe_page::RESULTS
+                    .get(i)
+                    .copied()
+                    .unwrap_or("Unsupported result");
+                layout::list_row_wrapped(
+                    ui,
+                    RichText::new(format!("Setup offset  {setup}")).color(rows.pal.text_dim),
+                );
+                layout::list_row_wrapped(
+                    ui,
+                    RichText::new(format!("Probe action  {action}")).strong(),
+                );
+                if camcraft_app::setup_offsets::index(&state.world, rows.setup) > 6 {
+                    layout::list_row_wrapped(
+                        ui,
+                        RichText::new("Probe destinations are limited to G54 through G59.")
+                            .color(rows.pal.text_dim),
+                    );
+                }
+            }
             // A field search or refused edit must be able to open a folded
             // probe group before the requested row claims the scroll.
             if kind == OpType::Probe && layout::field_find::pending(ui.ctx()).is_some() {

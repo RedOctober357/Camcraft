@@ -1,5 +1,5 @@
 //! Find work offsets by programming number or by their controller label. Original UI over the selected post's names.
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use super::{Ui, WorkOffsets, entries, entry_text, normalized, offset_of};
 use crate::egui_app::layout::{SearchItem, searchable_combo_by};
 use std::cell::LazyCell;
@@ -35,6 +35,23 @@ fn matches(slots: &[usize], table: &WorkOffsets, query: &str) -> Vec<usize> {
         .collect()
 }
 
+/// The row already says Work offset. Put the actual controller word first
+/// so a narrow field still distinguishes P5, P55 and P59.
+fn closed(table: &WorkOffsets, slot: Option<usize>) -> String {
+    let n = offset_of(slot);
+    if n > table.max {
+        return format!("{n} - unavailable on this post");
+    }
+    match table
+        .names
+        .get(slot.unwrap_or(0))
+        .filter(|s| !s.trim().is_empty())
+    {
+        Some(name) => format!("{name} · {n}"),
+        None => n.to_string(),
+    }
+}
+
 /// The combo never changes the selected value while filtering. The original
 /// picker queues SetSetupWorkOffset / SetDocumentWorkOffset on selection.
 pub(super) fn dropdown(
@@ -58,14 +75,10 @@ pub(super) fn dropdown(
             .collect::<Vec<_>>()
     };
     let id = format!("mill_offsets_{}", setup.unwrap_or_default());
-    let (response, picked) = searchable_combo_by(
-        ui,
-        &id,
-        &entry_text(table, current),
-        width,
-        rows,
-        |_, query| matches(&slots, table, query),
-    );
+    let (response, picked) =
+        searchable_combo_by(ui, &id, &closed(table, current), width, rows, |_, query| {
+            matches(&slots, table, query)
+        });
     if let Some(&slot) = picked.and_then(|row| slots.get(row)) {
         *chosen = normalized(Some(slot));
     }
@@ -100,6 +113,10 @@ mod tests {
     fn milling_offset_filter_distinguishes_number_from_controller_word() {
         let t = table();
         let slots = entries(&t, Some(108));
+        assert_eq!(closed(&t, None), "G54 · 1");
+        assert_eq!(closed(&t, Some(60)), "G54 P55 · 61");
+        assert_eq!(closed(&t, Some(104)), "G54 P99 · 105");
+        assert!(closed(&t, Some(108)).starts_with("109 - unavailable"));
         assert_eq!(matches(&slots, &t, "61"), [60]);
         assert_eq!(matches(&slots, &t, "P55"), [60]);
         assert_eq!(matches(&slots, &t, "g54p55"), [60]);

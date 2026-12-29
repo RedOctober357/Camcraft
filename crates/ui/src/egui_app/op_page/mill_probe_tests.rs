@@ -1,7 +1,7 @@
 //! Probe draft navigation tests for the fork, using CamCraft's local probe fixture.
 //! Gate map: covers ui::op_draft (names), ui::egui_app::op_page (mill_tabs),
 //! ui::egui_app::layout (field_mark, field_find).
-
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use super::*;
 use crate::egui_app::layout::{field_find, field_mark};
 use crate::state::CommandKind;
@@ -48,6 +48,13 @@ fn offset_and_tolerance_share_one_results_notice_and_one_undo() {
         *set_wcs = Some(5);
         *tolerance = 0.125;
     }
+    h.run_steps(2);
+    assert!(h.query_by_label("Probe action  Set G59").is_some());
+    assert!(
+        h.query_all_by_label_contains("Setup offset")
+            .next()
+            .is_some()
+    );
     let edits = h.state().page_edits();
     assert_eq!(edits.len(), 2);
     for name in ["Result", "Tolerance"] {

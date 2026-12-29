@@ -47,6 +47,13 @@ folder. Click **Refresh**. Session-only posts cannot be defaults.
    save them. The 19 types of 2D, 3D and drilling operations also offer
    **All**. The 13 multi-axis types and the probe use their own sections.
    For probing, check the destination and tolerance under **Results**.
+   The setup register and the probe action appear separately. The current
+   probe operation can request **Report and stop** or a destination from
+   **G54** through **G59**, even when the post offers more setup offsets.
+
+**Review** links on Setup open another section that needs attention.
+Switching between **Stock** and **Work zero** changes the Browser
+selection too. Check the selection before pressing Delete.
 
 ## Change the look
 
@@ -55,6 +62,12 @@ to keep the tabs with the standard colors. Light and custom themes retain
 their palettes. Clear **Tabbed milling workspace** to restore the standard
 layout. Choose **OK** to save or **Cancel** to discard pending changes.
 These settings stay out of project files.
+
+On a new or reset layout, the Browser and Properties panels use more of
+the available space on wide displays. Dragging a panel edge or loading
+a saved layout keeps your own sizes. A wide Tool tab can display the
+assigned cutter and shank using the tool library model. The library
+itself provides the detailed view with the holder.
 
 ## Update and build the fork
 
