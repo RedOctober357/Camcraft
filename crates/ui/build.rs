@@ -1,3 +1,4 @@
+// Modified for RedOctober357/Camcraft to support the Windows desktop build.
 use chrono::{DateTime, Utc};
 use std::process::Command;
 
@@ -19,6 +20,16 @@ fn main() {
     println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-env-changed=CAMCRAFT_SOURCE_SHA");
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
+
+    // The native shell is constructed on the main thread, which ignores
+    // RUST_MIN_STACK. The MSVC default can overflow before the first
+    // frame in debug builds, including --headless with an empty sample.
+    // Reserve address space. Committed stack pages still grow on demand.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
+    {
+        println!("cargo:rustc-link-arg-bin=camcraft-ui=/STACK:16777216");
+    }
 
     embed_windows_icon();
 
