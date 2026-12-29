@@ -145,17 +145,6 @@ pub(crate) fn strip(
                 selected = Some(tab);
             }
             if response.has_focus() {
-                // Prevent egui's directional focus search from moving a
-                // second time after an arrow has selected the adjacent tab.
-                ui.memory_mut(|m| {
-                    m.set_focus_lock_filter(
-                        id,
-                        egui::EventFilter {
-                            horizontal_arrows: true,
-                            ..Default::default()
-                        },
-                    )
-                });
                 let next = ui.input_mut(|i| {
                     if i.consume_key(Modifiers::NONE, Key::ArrowRight) {
                         Some((index + 1) % tabs.len())
@@ -223,7 +212,12 @@ pub(crate) fn strip(
         }
     }
     if let Some(id) = focus {
-        ui.memory_mut(|m| m.request_focus(id));
+        // Consuming an arrow does not cancel the directional focus search
+        // queued at frame start. Move once, even on consecutive key repeats.
+        ui.memory_mut(|m| {
+            m.move_focus(egui::FocusDirection::None);
+            m.request_focus(id);
+        });
     }
     ui.add_space(3.0);
     selected
@@ -268,6 +262,17 @@ mod tests {
         ] {
             h.key_press(arrow);
             h.run_steps(2);
+            assert_eq!(*h.state(), tab);
+        }
+        for tab in [All, Tool, Geometry, Heights, Passes] {
+            h.event(egui::Event::Key {
+                key: Key::ArrowRight,
+                physical_key: None,
+                pressed: true,
+                repeat: tab != All,
+                modifiers: Modifiers::NONE,
+            });
+            h.step();
             assert_eq!(*h.state(), tab);
         }
     }
