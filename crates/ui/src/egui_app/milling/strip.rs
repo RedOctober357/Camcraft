@@ -1,25 +1,24 @@
-//! Fixed section selectors for mill setup and operation pages. Original layout with CamCraft's bundled glyphs.
+//! Compact milling tabs for operation controls and setup pages. Original fork design and glyphs.
 
-use egui::{
-    Align2, FontId, Key, Modifiers, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2,
-    vec2,
-};
+use egui::{Align2, FontId, Key, Modifiers, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2};
 
-use super::super::icons::{Icon, IconSet};
-use super::super::painted::UV_FULL;
-use super::Tokens;
+use super::{Tokens, glyphs};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum MillTab {
-    Machine,
+    Setup,
     Stock,
+    Post,
+    Machine,
     WorkZero,
     Tools,
     Holding,
     Tool,
+    Axis,
     Geometry,
     Heights,
     Passes,
+    Cycle,
     Linking,
     Accuracy,
     Results,
@@ -27,34 +26,31 @@ pub(crate) enum MillTab {
 }
 
 impl MillTab {
-    fn appearance(self) -> (&'static str, Icon, &'static str) {
+    /// The existing name is also the accessible name of an icon-only tab.
+    fn appearance(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Self::Machine => ("Machine", Icon::Machine, "Machine and post"),
-            Self::Stock => ("Stock", Icon::Stock, "Stock dimensions and material"),
-            Self::WorkZero => (
-                "Work zero",
-                Icon::WorkOffset,
-                "Orientation, origin and work offset",
-            ),
-            Self::Tools => ("Tools", Icon::Tools, "Setup tools and tool library"),
-            Self::Holding => ("Holding", Icon::Fixture, "Workholding and fixtures"),
-            Self::Tool => (
-                "Tool",
-                Icon::ToolEndMill,
-                "Cutter, coolant, speeds and feeds",
-            ),
-            Self::Geometry => ("Geometry", Icon::Model, "Geometry and selections"),
-            Self::Heights => (
-                "Heights",
-                Icon::Stock,
-                "Clearance, top and bottom references",
-            ),
-            Self::Passes => ("Passes", Icon::Pocket, "Cutting passes"),
-            Self::Linking => ("Linking", Icon::Toolpaths, "Entry, leads and exit"),
-            Self::Accuracy => ("Accuracy", Icon::FrameAll, "Accuracy and output"),
-            Self::Results => ("Results", Icon::Probe, "Probe result and tolerance"),
-            Self::All => ("All", Icon::OpGroup, "Show the original scrolling groups"),
+            Self::Setup => ("Setup", "wcs", "Machine, work coordinates and fixtures"),
+            Self::Stock => ("Stock", "stock", "Stock dimensions and material"),
+            Self::Post => ("Post Process", "ncprogram", "Output and work offset"),
+            Self::Machine => ("Machine", "machine", "Machine and post"),
+            Self::WorkZero => ("Work zero", "wcs", "Orientation, origin and work offset"),
+            Self::Tools => ("Tools", "library", "Setup tools and tool library"),
+            Self::Holding => ("Holding", "fixture", "Workholding and fixtures"),
+            Self::Tool => ("Tool", "tool", "Cutter, coolant, speeds and feeds"),
+            Self::Axis => ("Tool Orientation", "axis", "Indexed tool axis and plane origin (3+2)"),
+            Self::Geometry => ("Geometry", "geometry", "Source and selections"),
+            Self::Heights => ("Heights", "heights", "Clearance, top and bottom references"),
+            Self::Passes => ("Passes", "passes", "Cutting passes"),
+            Self::Cycle => ("Passes", "drill", "Cycle settings for drilling"),
+            Self::Linking => ("Linking", "linking", "Entry, leads and exit"),
+            Self::Accuracy => ("Accuracy", "measure", "Tolerance and output"),
+            Self::Results => ("Results", "sheet", "Probe action and tolerance"),
+            Self::All => ("All", "dots", "Show the full list of groups"),
         }
+    }
+
+    fn setup(self) -> bool {
+        matches!(self, Self::Setup | Self::Stock | Self::Post | Self::Machine | Self::WorkZero | Self::Tools | Self::Holding)
     }
 }
 
@@ -84,49 +80,40 @@ pub(crate) fn strip(
         return None;
     }
     let _timer = crate::frame_cost::span("ui/milling.tabs");
-    let icons = IconSet::from_ctx(ui.ctx());
     let width = ui.available_width().max(1.0);
-    let font = FontId::proportional(11.5);
+    let font = FontId::proportional(13.0);
+    let named = tabs.iter().any(|tab| tab.setup());
     let measure = |tab: MillTab| {
+        if !named {
+            return 30.0;
+        }
         let (title, _, _) = tab.appearance();
-        (ui.painter()
+        let label = ui.painter()
             .layout_no_wrap(title.to_owned(), font.clone(), pal.text)
             .size()
             .x
-            .ceil()
-            + 9.0)
-            .max(32.0)
+            .ceil();
+        label + 41.0
     };
     let widths: Vec<_> = tabs.iter().copied().map(measure).collect();
     let per_row = columns(&widths, width);
     let rows = tabs.len().div_ceil(per_row);
     let mut selected = None;
     let mut focus = None;
-    let row_h = if icons.is_some() && rows == 1 {
-        48.0
-    } else {
-        28.0
-    };
+    let row_h = 29.0;
     let (area, _) = ui.allocate_exact_size(vec2(width, row_h * rows as f32), Sense::hover());
-    ui.painter().rect_filled(area, pal.radius_widget, pal.well);
+    let edge = Stroke::new(1.0, pal.border);
+    ui.painter().rect_filled(area, 0.0, pal.ink_alt);
     for (n, line) in tabs.chunks(per_row).enumerate() {
+        let top = area.top() + n as f32 * row_h;
         let first = n * per_row;
-        let sum: f32 = widths.iter().skip(first).take(line.len()).sum();
-        let extra = (width - sum) / line.len() as f32;
         let mut x = area.left();
+        ui.painter().hline(area.x_range(), top + row_h - 0.5, edge);
         for (slot, tab) in line.iter().copied().enumerate() {
             let index = first + slot;
-            let cell = widths.get(index).copied().unwrap_or_default() + extra;
-            let right = if slot + 1 == line.len() {
-                area.right()
-            } else {
-                x + cell
-            };
-            let rect = Rect::from_min_size(
-                pos2(x, area.top() + n as f32 * row_h),
-                vec2(right - x, row_h),
-            );
-            x = right;
+            let cell = widths.get(index).copied().unwrap_or(30.0).min(width);
+            let rect = Rect::from_min_size(pos2(x, top), vec2(cell, row_h));
+            x = rect.right();
             let (label, icon, tip) = tab.appearance();
             let id = ui.make_persistent_id(("mill_section", tab));
             let response = ui.interact(rect, id, Sense::click());
@@ -163,52 +150,35 @@ pub(crate) fn strip(
                     focus = Some(ui.make_persistent_id(("mill_section", new_tab)));
                 }
             }
-            let p = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
-            if current || response.hovered() {
-                p.rect_filled(
-                    rect,
-                    pal.radius_widget,
-                    if current {
-                        pal.selection_bg
-                    } else {
-                        pal.field_hover
-                    },
-                );
-            }
+            let p = ui.painter_at(rect);
+            let line = rect.shrink(0.5);
             if current {
-                p.hline(
-                    rect.x_range(),
-                    rect.bottom() - 1.0,
-                    Stroke::new(2.0, pal.selection_stroke),
-                );
+                p.rect_filled(rect, 0.0, pal.ink_alt);
+                p.line_segment([line.left_bottom(),line.left_top()], edge);
+                p.line_segment([line.left_top(),line.right_top()], edge);
+                p.line_segment([line.right_top(),line.right_bottom()], edge);
+            } else {
+                let fill = if response.hovered() { pal.field_hover } else { pal.text.gamma_multiply(0.065) };
+                p.rect_filled(rect.shrink2(vec2(0.5,1.0)), 0.0, fill);
             }
             if response.has_focus() {
-                p.rect_stroke(
-                    rect.shrink(1.0),
-                    2.0,
-                    Stroke::new(1.0, pal.text),
-                    StrokeKind::Inside,
-                );
+                p.rect_stroke(rect.shrink(1.5), 1.0, Stroke::new(1.0, pal.selection_stroke), StrokeKind::Inside);
             }
-            let ink = if current || response.hovered() {
-                pal.text
+            let center = if named {
+                p.text(pos2(rect.left() + 31.0, rect.center().y), Align2::LEFT_CENTER, label, font.clone(), pal.text);
+                pos2(rect.left()+15.5,rect.center().y)
             } else {
-                pal.text_dim
+                rect.center()
             };
-            let mut center = rect.center();
-            if row_h > 30.0
-                && let Some(texture) = icons.as_ref().and_then(|set| set.texture(icon))
-            {
-                p.image(
-                    texture.id(),
-                    Rect::from_center_size(center - vec2(0.0, 8.0), vec2(19.0, 19.0)),
-                    UV_FULL,
-                    ink,
-                );
-                center.y += 11.0;
+            if tab == MillTab::All {
+                for dx in [-5.0, 0.0, 5.0] {
+                    p.circle_filled(center + vec2(dx,0.0), 1.5, pal.text);
+                }
+            } else if rect.width() >= 18.0 {
+                glyphs::paint(ui, Rect::from_center_size(center,vec2(18.0,18.0)),icon);
             }
-            p.text(center, Align2::CENTER_CENTER, label, font.clone(), ink);
-            response.on_hover_text(tip);
+            let title=if tab==MillTab::Cycle {"Cycle"} else {label};
+            response.on_hover_text(format!("{title}\n{tip}"));
         }
     }
     if let Some(id) = focus {
@@ -219,7 +189,6 @@ pub(crate) fn strip(
             m.request_focus(id);
         });
     }
-    ui.add_space(3.0);
     selected
 }
 

@@ -76,6 +76,21 @@ pub(super) fn tabbed_milling(state: &State) -> bool {
     mill_tabs::enabled(state, setup.as_deref())
 }
 
+/// Caption for the floating editor, even before its draft has been synchronized.
+pub(crate) fn mill_title(state: &State, target: &str) -> String {
+    use camcraft_app::world::EntityViewGet;
+
+    let w = &state.world;
+    let Some(e) = model::find_by_name(w, target) else {
+        return target.to_uppercase();
+    };
+    let label = model::operation_label(w, target, &e);
+    match e.entity_view(w).try_get::<&Operation>(|op| op.params.kind()) {
+        Some(kind) => format!("{kind} : {label}").to_uppercase(),
+        None => label.to_uppercase(),
+    }
+}
+
 pub(super) fn operation_page(ui: &mut Ui, state: &mut State, name: &str, pal: &Tokens) {
     let pane = ui.available_rect_before_wrap();
     state.sync_ops_ui();

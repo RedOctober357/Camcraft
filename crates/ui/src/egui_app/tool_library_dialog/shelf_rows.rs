@@ -8,6 +8,7 @@
 //! flute length or a reach never hides or marks a tool.
 //! Provenance: our own view over our own tool records (flow v2 design 2.1
 //! and 2.2); no HSMWorks material involved.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use std::rc::Rc;
 
@@ -132,6 +133,8 @@ impl View {
 /// Everything that the view is built from.
 struct Key {
     hits: Rc<ToolHits>,
+    filter: super::mill_picker::Filter,
+    setup_tools: Option<Vec<String>>,
     source: ToolSource,
     segment: usize,
     order: sort::Order,
@@ -145,6 +148,7 @@ struct Key {
 /// The view as last built.
 #[derive(Default)]
 pub struct Cache {
+    pub(super) filter: super::mill_picker::Filter,
     key: Option<Key>,
     view: Rc<View>,
     /// How many times the view was built (the frame-cost tests read it).
@@ -228,18 +232,21 @@ pub(crate) fn view(state: &mut State, source: ToolSource, browse: &Browse, fits_
     let fits = (fits_on && source == ToolSource::Catalog).then(|| target(state));
     let by_machine = source == ToolSource::Document && state.tool_library.as_ref().is_some_and(|v| v.shelf.by_machine);
     let carriers = by_machine.then(|| tool_machines::of(&state.world));
+    let setup_tools = state.tool_list.shelf.filter.setup_tools(state, source);
     let stars = &state.session_prefs.library.favorite_tools;
     let c = &mut state.tool_list.shelf;
     let same = c.key.as_ref().is_some_and(|k| {
-        Rc::ptr_eq(&k.hits, &hits) && k.source == source && k.segment == browse.source && k.order == browse.order && k.fits == fits && k.used == used && k.carriers == carriers && k.stars == *stars && k.unit == unit
+        Rc::ptr_eq(&k.hits, &hits) && k.source == source && k.segment == browse.source && k.order == browse.order && k.fits == fits && k.used == used && k.carriers == carriers && k.stars == *stars && k.unit == unit && k.filter == c.filter && k.setup_tools == setup_tools
     });
     if !same {
+        let subset = c.filter.subset(&hits, setup_tools.as_deref());
+        let visible = subset.as_ref().unwrap_or(&hits);
         c.view = Rc::new(match source {
-            ToolSource::Document => document(&hits, browse, carriers.as_deref(), &used, unit),
-            _ => build(&hits, browse, fits.as_ref(), (&used, stars), unit),
+            ToolSource::Document => document(visible, browse, carriers.as_deref(), &used, unit),
+            _ => build(visible, browse, fits.as_ref(), (&used, stars), unit),
         });
         c.builds = c.builds.saturating_add(1);
-        c.key = Some(Key { hits: Rc::clone(&hits), source, segment: browse.source, order: browse.order, fits, used, carriers, stars: stars.clone(), unit });
+        c.key = Some(Key { hits: Rc::clone(&hits), source, segment: browse.source, order: browse.order, fits, used, carriers, stars: stars.clone(), unit, filter: c.filter.clone(), setup_tools });
     }
     (hits, Rc::clone(&state.tool_list.shelf.view))
 }

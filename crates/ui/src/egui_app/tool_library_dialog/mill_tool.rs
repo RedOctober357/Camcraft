@@ -3,16 +3,15 @@
 //! Both views read the open operation's draft. They never assign a tool, reserve
 //! a number or take the place of the library's fit and same-name checks.
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use camcraft_app::tools::Tool;
 use camcraft_app::units::Unit;
 use camcraft_app::{model, tool_numbers};
-use egui::{Frame, Rect, RichText, Ui, Vec2, vec2};
+use egui::{Rect, RichText, Ui, Vec2, vec2};
 
 use super::list::compact;
 use crate::egui_app::browser_tree::kind_name;
-use crate::egui_app::icons::IconSet;
-use crate::egui_app::painted::UV_FULL;
-use crate::egui_app::{layout, library_view, milling, theme, tool_icons};
+use crate::egui_app::{layout, library_view, milling, theme};
 use crate::state::{State, ToolRow, ToolUse};
 
 pub(in crate::egui_app) fn on_page(state: &State) -> bool {
@@ -76,73 +75,31 @@ fn specs(tool: &Tool, unit: Unit, exact: bool) -> String {
     line
 }
 
-/// Reuse the library model, showing the cutter and shank without the
-/// holder. Keep the ordinary type glyph for compact panes and empty meshes.
-fn glyph(ui: &mut Ui, state: &State, tool: &Tool) {
-    let width = ui.available_width();
-    if width < 220.0 {
-        return;
-    }
-    let size = if width >= 300.0 { 68.0 } else { 40.0 };
-    let (_, rect) = ui.allocate_space(Vec2::splat(size));
-    if !ui.is_rect_visible(rect) {
-        return;
-    }
-    if width >= 300.0
-        && let Some(model) = super::model::assigned(state, tool)
-        && super::preview::thumbnail(ui, rect, &model)
-    {
-        return;
-    }
-    let Some(set) = IconSet::from_ctx(ui.ctx()) else {
-        return;
-    };
-    let Some(tex) = set.texture(tool_icons::tool_icon(tool.kind)) else {
-        return;
-    };
-    let rect = Rect::from_center_size(rect.center(), Vec2::splat(40.0));
-    ui.painter()
-        .image(tex.id(), rect, UV_FULL, theme::current().ribbon_ink);
-}
-
-/// The document dropdown and library action stay in the same card. The
-/// operation owns both controls and the cutting data immediately below.
+/// The cutter line follows the document drop-down. Its tiny preview shares
+/// the model and projection cache with the library, and costs one text row.
 pub(in crate::egui_app) fn card(
     ui: &mut Ui,
     state: &mut State,
     controls: impl FnOnce(&mut Ui, &mut State),
 ) {
     let _span = crate::frame_cost::span("ui/properties.op.cutter");
+    controls(ui, state);
     let pal = theme::current();
-    Frame::new()
-        .fill(pal.ink_alt)
-        .stroke((1.0, pal.border))
-        .corner_radius(5)
-        .inner_margin(8)
-        .show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            if let Some((tool, number)) = current(state) {
-                ui.horizontal(|ui| {
-                    glyph(ui, state, &tool);
-                    ui.vertical(|ui| {
-                        layout::list_row_wrapped(
-                            ui,
-                            RichText::new(title(&tool, number)).strong().color(pal.text),
-                        );
-                        layout::list_row_wrapped(
-                            ui,
-                            RichText::new(specs(&tool, state.units(), false)).color(pal.text_dim),
-                        );
-                    });
-                });
-            } else {
-                layout::list_row_wrapped(ui, RichText::new(missing(&state.op_ui.tool)).strong());
+    ui.horizontal(|ui| {
+        let line = if let Some((tool, number)) = current(state) {
+            if ui.available_width() >= 220.0 && let Some(model) = super::model::assigned(state, &tool) {
+                let (_, rect) = ui.allocate_space(Vec2::splat(21.0));
+                if ui.is_rect_visible(rect) {
+                    super::preview::thumbnail(ui, rect, &model);
+                }
             }
-            ui.add_space(4.0);
-            controls(ui, state);
-        });
-    ui.add_space(6.0);
-    layout::list_row(ui, RichText::new("Speeds, feeds and coolant").strong());
+            format!("{} · {}", title(&tool, number), specs(&tool, state.units(), false))
+        } else {
+            missing(&state.op_ui.tool)
+        };
+        layout::list_row_truncated(ui, RichText::new(&line).color(pal.text_dim))
+            .on_hover_text(line);
+    });
 }
 
 const SIDE_BY_SIDE: f32 = 720.0;

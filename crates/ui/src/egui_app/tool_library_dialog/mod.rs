@@ -68,6 +68,7 @@ pub(crate) mod list;
 pub(crate) mod item_actions;
 pub(crate) mod leave;
 mod list_rows;
+mod mill_picker;
 pub(in crate::egui_app) mod mill_tool;
 pub(crate) mod shelf_rows;
 pub(crate) mod tool_card;

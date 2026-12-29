@@ -8,6 +8,7 @@ use super::{colorvision, theme::Tokens};
 use crate::state::State;
 
 mod browser;
+pub(crate) mod glyphs;
 pub(super) mod ribbon;
 mod strip;
 pub(super) use browser::{assignment, setup_line};
@@ -77,10 +78,10 @@ pub(crate) fn slate_active(state: &State, theme: &ThemeRef) -> bool {
 /// The regular theme install resets these on leaving the milling palette.
 pub(crate) fn panel_colors(pal: &Tokens) {
     let mut tokens = super::theme::kit_palette(pal);
-    tokens.dialog_body = pal.ink;
+    tokens.dialog_body = pal.ink_alt;
     tokens.dialog_bg = pal.ink_alt;
     tokens.dialog_footer = pal.ink_alt;
-    tokens.dialog_label = pal.text_dim;
+    tokens.dialog_label = pal.text;
     tokens.dialog_border = pal.border;
     tokens.dialog_rule = pal.border;
     tokens.accent_soft = pal.selection_bg;
@@ -98,17 +99,17 @@ pub(crate) fn slate_or_original(original: Tokens, mode: ColorVision) -> Tokens {
         ink: Color32::from_rgb(50, 59, 73),
         ink_alt: Color32::from_rgb(58, 67, 82),
         well: Color32::from_rgb(35, 41, 51),
-        border: Color32::from_rgb(84, 96, 113),
-        text: Color32::from_rgb(241, 244, 248),
+        border: Color32::from_rgb(82, 94, 109),
+        text: Color32::from_rgb(242, 245, 250),
         text_dim: Color32::from_rgb(193, 204, 218),
-        text_faint: Color32::from_rgb(170, 185, 205),
+        text_faint: Color32::from_rgb(178, 187, 200),
         viewport: Color32::from_rgb(46, 52, 64),
-        field_bg: Color32::from_rgb(37, 43, 53),
+        field_bg: Color32::from_rgb(44, 52, 65),
         field_hover: Color32::from_rgb(65, 80, 101),
         field_active: Color32::from_rgb(37, 87, 119),
         accent: Color32::from_rgb(91, 181, 240),
         accent_hover: Color32::from_rgb(128, 209, 255),
-        selection_bg: Color32::from_rgb(37, 87, 119),
+        selection_bg: Color32::from_rgb(62, 100, 128),
         selection_stroke: Color32::from_rgb(113, 203, 255),
         ribbon_ink: Color32::from_rgb(211, 231, 249),
         tool_ground: Color32::from_rgb(37, 43, 53),

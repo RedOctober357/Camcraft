@@ -127,6 +127,7 @@ pub(crate) fn shell_layout(
         .frame(egui::Frame::NONE)
         .exact_size(panes::menu_bar_h(&pal))
         .show(ui, |ui| panes::app_bar(ui, &mut *state, &pal, icons));
+    let mill = super::milling::enabled(state);
     egui::Panel::top("ribbon")
         .frame(egui::Frame::NONE)
         .exact_size(panes::ribbon_panel_h(&pal, state.ribbon_view.folded))
@@ -161,14 +162,15 @@ pub(crate) fn shell_layout(
     state.locate_form_drawn = false;
     // #7030: the native application bar is 34 points tall. The cards keep no
     // top margin; the ribbon has its own bottom gap and the sides keep 8.
-    let central = egui::Frame::central_panel(ui.style()).inner_margin(egui::Margin { left: 8, right: 8, top: 0, bottom: 4 });
+    let margin = if mill { egui::Margin::same(4) } else { egui::Margin { left: 8, right: 8, top: 0, bottom: 4 } };
+    let central = egui::Frame::central_panel(ui.style()).inner_margin(margin);
     // #2384: the start page stands in for the dock while it is up. The
     // kit's page is its own central panel (#5961).
     if super::home::is_open(state) {
         super::home::page(ui, state);
     } else {
         egui::CentralPanel::default().frame(central).show(ui, |ui| {
-            dock.fit_milling(super::milling::enabled(state), ui.available_width());
+            dock.fit_milling(mill, ui.available_width());
             // #4483: the fold law turns folded side cards into pills.
             if dock.hold_folds() {
                 ui.ctx().request_repaint();

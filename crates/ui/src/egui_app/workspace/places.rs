@@ -113,8 +113,8 @@ impl super::Workspace {
         let Some(prior) = self.auto_sides else { return };
         let desired = if mill && available.is_finite() {
             [
-                (available * 0.20).round().clamp(BROWSER_WIDTH, 324.0),
-                (available * 0.27).round().clamp(PROPERTIES_WIDTH, 424.0),
+                (available * 0.22).round().clamp(BROWSER_WIDTH, 300.0),
+                (available * 0.315).round().clamp(PROPERTIES_WIDTH, 390.0),
             ]
         } else {
             NATIVE_SIDES
