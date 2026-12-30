@@ -30,6 +30,14 @@ cargo xtask gate quick --base main
 
 Use the pinned upstream commit for the gate's base if the local mirror still points to a different commit. The test script runs the application and UI suites against isolated directories, checks for missing suites, and prints a temporary folder for the logs and four sets of native images. Compare the desktop, small and classic views. The turning view loads a shipped lathe project while the preference for milling tabs stays on. Keep these images local. If graphics are unavailable, run the tests without `-Screenshots` and complete the visual check on a graphics-capable machine before release. A test that was renamed upstream may need a corresponding filter update. Check the new coverage.
 
+For the optional installed-post test, set `$post` to the full path of the trusted **CamCraft** post on the local machine. Supply the expected position and displayed name of each offset. Use this set for the X7.
+
+```powershell
+pwsh -NoProfile -File scripts/test-milling-update.ps1 -Screenshots -MillPost $post -WorkOffsets '1=G54,6=G59,7=G54P1,61=G54P55,105=G54P99'
+```
+
+Only the explicit post check reads that library. It uses separate preferences, verifies startup, New and a saved manual choice, then checks each table entry. On long lists it searches by name and number, reopens the changed project in memory and checks Undo for entries after the first. Keep the temporary logs local.
+
 Check the editor after opening a document, after a fresh setup, after changing the post and after reopening a saved job. Verify a previously working post fallback, a refusal, a probe, a drilled hole, a rotary operation, an edited tool, Cancel, Undo and the layout toggle. Compare representative NC output on private copies when a merge changes motion or posting. Verify offsets, rotary clamp and release order, and the limits on probing independently.
 
 ## Before publishing an update

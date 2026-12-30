@@ -3,11 +3,25 @@
 [CmdletBinding()]
 param(
     [ValidateRange(1, 32)][int]$Jobs = 1,
-    [switch]$Screenshots
+    [switch]$Screenshots,
+    [string]$MillPost,
+    [string]$WorkOffsets
 )
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
+
+if ($MillPost -or $WorkOffsets) {
+    if (!$MillPost -or !$WorkOffsets) { throw 'Supply both -MillPost and -WorkOffsets.' }
+    $post = Get-Item -LiteralPath $MillPost
+    if ($post.PSIsContainer -or $post.Extension -ne '.cps') {
+        throw 'Choose a trusted CamCraft milling post (.cps).'
+    }
+    $pairs = @($WorkOffsets.Split(',') | ForEach-Object { $_.Trim() })
+    foreach ($pair in $pairs) {
+        if ($pair -notmatch '^[1-9][0-9]*=[^=,\r\n]+$') { throw 'Expected comma-separated number=label pairs.' }
+    }
+}
 
 function Invoke-MillingSuite {
     param([string]$Package, [string[]]$Filters, [string[]]$Required, [string]$Log)
@@ -99,6 +113,37 @@ try {
             }
         }
         Write-Host "Inspect the desktop, small, classic and turning folders under $root before accepting the update."
+    }
+    if ($MillPost) {
+        # Use a trusted, installed CamCraft post. Only the library sample
+        # sees this folder, and the preferences file is disposable.
+        $prefs = Join-Path $root 'library-sample.json'
+        @{
+            format = 'camcraft-prefs/1'
+            defaultPost = $post.FullName
+            checkForUpdates = $false
+            showStartTip = $false
+            reopenLastProject = $false
+        } | ConvertTo-Json | Set-Content -LiteralPath $prefs -Encoding utf8NoBOM
+        Set-MillingEnv 'CAMCRAFT_MILL_PREFS' $prefs
+        Set-MillingEnv 'CAMCRAFT_POSTS' $post.DirectoryName
+        $before = (Get-FileHash -LiteralPath $post.FullName -Algorithm SHA256).Hash
+        foreach ($pair in $pairs) {
+            $id, $label = $pair.Split('=', 2)
+            Set-MillingEnv 'CAMCRAFT_MILL_OFFSET' $pair
+            $log = Join-Path $root "post-offset-$id.log"
+            Invoke-MillingSuite -Package 'camcraft-ui' -Log $log -Filters @(
+                '--ignored', '--show-output', 'installed_library_sample'
+            ) -Required @('::installed_library_sample')
+            $report = [IO.File]::ReadAllText($log)
+            if ($report -notmatch ("Work offset $id of [0-9]+ = " + [regex]::Escape($label) + '(?:\r?\n|$)')) {
+                throw "The installed post check did not confirm $pair. See $log"
+            }
+            Write-Host "Verified work offset $id = $label"
+        }
+        if ($before -ne (Get-FileHash -LiteralPath $post.FullName -Algorithm SHA256).Hash) {
+            throw 'The post file changed during verification. Inspect it before continuing.'
+        }
     }
     Write-Host 'Focused tests passed. Run the repository checks and verify the packaged app next.'
 } finally {
