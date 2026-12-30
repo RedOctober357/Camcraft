@@ -161,3 +161,34 @@ fn switching_to_turning_and_back_restores_the_right_workspace() {
     assert!(h.query_by_label("CAM Root").is_some());
     assert_eq!(h.state().state.history.identity(), before);
 }
+
+// The desktop's default is tabbed even when the user has since turned it
+// off. Hosts without desktop_defaults leave this preference absent.
+#[test]
+fn appearance_reset_respects_the_host_and_the_saved_choice_until_ok() {
+    let _guard = snapshot_guard();
+    let _restore = RestoreDark;
+    let dir = std::env::temp_dir().join(format!("mill-reset-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("test folder");
+    let path = dir.join(prefs::FILE_NAME);
+    for (initial, after) in [(None, None), (Some(false), Some(true))] {
+        let mut p = prefs::ViewPrefs::default();
+        p.library.tabbed_milling = initial;
+        p.library.classic_mill_colors = true;
+        prefs::save(&path, &p).expect("initial preferences");
+        let mut h = settings_window::open_on(&dir, settings::Section::Appearance);
+        settings_window::press(&mut h, settings::RESET);
+        let library = &h.state().state.session_prefs.library;
+        assert_eq!(library.tabbed_milling, after);
+        assert!(!library.classic_mill_colors);
+        let saved = prefs::load(&path).0.library;
+        assert_eq!(saved.tabbed_milling, initial);
+        assert!(saved.classic_mill_colors);
+        settings_window::press(&mut h, settings::OK);
+        assert!(!h.state().state.settings.open);
+        let saved = prefs::load(&path).0.library;
+        assert_eq!(saved.tabbed_milling, after);
+        assert!(!saved.classic_mill_colors);
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}

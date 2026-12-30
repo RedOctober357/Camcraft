@@ -72,8 +72,10 @@ pub(super) fn settings(ui: &mut Ui, state: &mut State) {
 }
 
 pub(super) fn reset(state: &mut State) {
-    let value = Some(!state.browser_build);
+    // The desktop sets an explicit default at startup. A host that never
+    // opted in must keep its own editor when resetting Appearance.
     let prefs = &mut state.session_prefs.library;
+    let value = prefs.tabbed_milling.map(|_| !state.browser_build);
     if prefs.tabbed_milling != value || prefs.classic_mill_colors {
         prefs.tabbed_milling = value;
         prefs.classic_mill_colors = false;
