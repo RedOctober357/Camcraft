@@ -24,9 +24,10 @@ if ($MillPost -or $WorkOffsets) {
 }
 
 function Invoke-MillingSuite {
-    param([string]$Package, [string[]]$Filters, [string[]]$Required, [string]$Log)
+    param([string]$Package, [string[]]$Filters, [string[]]$Required, [string]$Log, [string]$TestTarget)
+    $suite = if ($TestTarget) { @('--test', $TestTarget) } else { @('--lib') }
     $lines = [System.Collections.Generic.List[string]]::new()
-    & cargo test --locked -p $Package --lib -j $Jobs -- --test-threads=1 --format pretty @Filters 2>&1 |
+    & cargo test --locked -p $Package @suite -j $Jobs -- --test-threads=1 --format pretty @Filters 2>&1 |
         ForEach-Object {
             $line = "$_"
             $lines.Add($line)
@@ -83,7 +84,7 @@ try {
         'post_pick::default_post','first_setup','post_process_window::library','structural::folder_refresh',
         'settings_window::appearance_picks_show_at_once_are_kept_on_apply_and_reset',
         'mill_tabs','mill_tool','milling::','mill_workspace','setup_home::mill','setup_home::compact','milling_offset_filter',
-        'searchable_combo','source_size','faint_ink::','setup_wcs','catalog_filters::mill_','viewport_hud::mill_cube','viewport_hud::mill_corner'
+        'searchable_combo','source_size','faint_ink::','window_chrome::','setup_wcs','catalog_filters::mill_','viewport_hud::mill_cube','viewport_hud::mill_corner'
     ) -Required @(
         'post_pick::default_post::','::milling::ribbon::behavior::','::milling::browser::',
         '::mill_tabs::tests::compact::','::catalog_filters::mill_picker::','::mill_workspace::sidebars::',
@@ -91,10 +92,14 @@ try {
         'switching_to_turning_and_back_restores_the_right_workspace',
         'post_caption_keeps_the_script_name_and_registry_warnings',
         'only_disabled_states_paint_the_faint_ink',
+        'every_window_is_built_by_the_shared_component',
+        'slate_uses_the_native_theme_schema',
         'appearance_picks_show_at_once_are_kept_on_apply_and_reset',
         'appearance_reset_respects_the_host_and_the_saved_choice_until_ok',
         'work_offset_search_starts_typing_in_the_full_setup_and_can_undo'
     )
+    Invoke-MillingSuite -Package 'camcraft-ui' -TestTarget 'theme_files' -Log (Join-Path $root 'theme.log') `
+        -Filters @('colour_literals::') -Required @('no_colour_literal_outside_the_allowed_rows')
     if ($Screenshots) {
         Set-MillingEnv 'CAMCRAFT_MILL_REBUILD_PATHS' '1'
         foreach ($name in 'desktop','small','classic','turning') {

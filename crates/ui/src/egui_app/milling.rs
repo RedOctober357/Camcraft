@@ -2,7 +2,7 @@
 
 use camcraft_app::machine::{self, Kind};
 use camcraft_app::schema::{ColorVision, ThemeRef};
-use egui::{Color32, Ui};
+use egui::Ui;
 
 use super::{colorvision, theme::Tokens};
 use crate::state::State;
@@ -107,31 +107,29 @@ pub(crate) fn panel_colors(pal: &Tokens) {
     solidcraft_theme::set_custom(Some(solidcraft_theme::Custom { dark: true, tokens }));
 }
 
-/// Existing checks own the diagnostic colors. Where a remap would lose
-/// contrast, keep the original palette rather than weaken the remap.
+const SLATE_FILE: &str = include_str!("milling/slate.json");
+
+/// Use the theme loader's normal palette, state and contrast validation.
+/// A color-vision remap must still read correctly on the resulting panels.
 pub(crate) fn slate_or_original(original: Tokens, mode: ColorVision) -> Tokens {
-    let slate = Tokens {
-        ink: Color32::from_rgb(50, 59, 73),
-        ink_alt: Color32::from_rgb(58, 67, 82),
-        well: Color32::from_rgb(35, 41, 51),
-        border: Color32::from_rgb(82, 94, 109),
-        text: Color32::from_rgb(242, 245, 250),
-        text_dim: Color32::from_rgb(193, 204, 218),
-        viewport: Color32::from_rgb(46, 52, 64),
-        field_bg: Color32::from_rgb(44, 52, 65),
-        field_hover: Color32::from_rgb(65, 80, 101),
-        field_active: Color32::from_rgb(37, 87, 119),
-        accent: Color32::from_rgb(91, 181, 240),
-        accent_hover: Color32::from_rgb(128, 209, 255),
-        selection_bg: Color32::from_rgb(62, 100, 128),
-        selection_stroke: Color32::from_rgb(113, 203, 255),
-        ribbon_ink: Color32::from_rgb(211, 231, 249),
-        tool_ground: Color32::from_rgb(37, 43, 53),
-        ..original
-    };
-    if colorvision::gate(mode, &slate).is_none() {
-        slate
-    } else {
-        original
-    }
+    static TABLE: std::sync::LazyLock<Option<Tokens>> = std::sync::LazyLock::new(|| {
+        super::theme_files::parse_text(SLATE_FILE, "Milling Slate")
+            .ok()
+            .map(|theme| theme.tokens)
+    });
+    TABLE
+        .filter(|tokens| colorvision::gate(mode, tokens).is_none())
+        .unwrap_or(original)
+}
+
+#[test]
+fn slate_uses_the_native_theme_schema() {
+    let theme =
+        super::theme_files::parse_text(SLATE_FILE, "Milling Slate").expect("readable theme");
+    assert!(theme.notes.is_empty(), "{:?}", theme.notes);
+    assert_ne!(theme.tokens, Tokens::DARK);
+    assert_eq!(
+        slate_or_original(Tokens::DARK, ColorVision::Off),
+        theme.tokens
+    );
 }

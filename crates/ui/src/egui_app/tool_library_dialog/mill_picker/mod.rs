@@ -92,7 +92,7 @@ use super::{
     frame::{Ask, Face},
     list, mill_tool, shelf_rows as rows,
 };
-use crate::egui_app::{kit_window, theme};
+use crate::egui_app::{kit_window, window_chrome};
 use crate::state::ToolUse;
 use controls::{place, slab};
 use egui::{Context, Id, Key, Modifiers, Ui, Vec2, vec2};
@@ -166,11 +166,10 @@ pub(super) fn show(ctx: &Context, state: &mut State, face: &Face) {
     if session.folded {
         size.y = chrome::TITLE;
     }
-    let frame = egui::Frame::window(&ctx.global_style())
-        .inner_margin(0)
-        .fill(theme::current().ink_alt)
-        .corner_radius(6);
-    let mut window = egui::Window::new(title)
+    // The custom title row uses the full width. Keep the same window
+    // frame and shadow as the other CamCraft dialogs.
+    let frame = window_chrome::frame(ctx).inner_margin(0);
+    let mut window = window_chrome::window(ctx, title)
         .id(id)
         .title_bar(false)
         .collapsible(false)

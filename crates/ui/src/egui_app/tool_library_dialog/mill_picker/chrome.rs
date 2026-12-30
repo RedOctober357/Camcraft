@@ -12,11 +12,7 @@ pub(super) const TITLE: f32 = 30.0;
 pub(super) fn title(ui: &mut Ui, room: Rect, title: &str, session: &mut Session) -> bool {
     let p = theme::current();
     let mut row = room;
-    let bg = if p.ink_alt == egui::Color32::from_rgb(58, 67, 82) {
-        egui::Color32::from_rgb(36, 31, 28)
-    } else {
-        p.well
-    };
+    let bg = p.well;
     ui.painter().rect_filled(
         room,
         egui::CornerRadius {

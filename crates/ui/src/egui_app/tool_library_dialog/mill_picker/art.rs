@@ -3,7 +3,7 @@
 
 use crate::egui_app::{icons::IconSet, painted::UV_FULL, theme, tool_icons};
 use camcraft_app::tools::ToolKind::{self, *};
-use egui::{Color32, Rect, Shape, Ui, pos2, vec2};
+use egui::{Rect, Shape, Ui, pos2, vec2};
 
 pub(super) fn cutter(ui: &Ui, rect: Rect, kind: ToolKind) {
     if !ui.is_rect_visible(rect) {
@@ -12,12 +12,10 @@ pub(super) fn cutter(ui: &Ui, rect: Rect, kind: ToolKind) {
     let c = rect.center();
     let paint = ui.painter().with_clip_rect(rect.intersect(ui.clip_rect()));
     let p = theme::current();
-    let steel = p
-        .text_dim
-        .lerp_to_gamma(Color32::from_rgb(233, 205, 158), 0.53);
-    let edge = Color32::from_rgb(43, 43, 42);
-    let shadow = Color32::from_rgb(92, 87, 80);
-    let light = Color32::from_rgb(248, 243, 226);
+    let steel = p.tool_model_shank.lerp_to_gamma(p.tool_model_flute, 0.44);
+    let edge = p.tool_ground;
+    let shadow = edge.lerp_to_gamma(p.tool_shank, 0.55);
+    let light = p.tool_edge;
     let xy = |x, y| c + vec2(x, y);
     let shaft = |from: f32, to: f32, half: f32| {
         let center = c.x;
@@ -107,12 +105,7 @@ pub(super) fn cutter(ui: &Ui, rect: Rect, kind: ToolKind) {
         Probe => {
             shaft(-10.0, -3.0, 4.5);
             shaft(-3.0, 8.0, 0.9);
-            paint.circle(
-                xy(0.0, 8.5),
-                2.2,
-                Color32::from_rgb(235, 100, 88),
-                (0.65, edge),
-            );
+            paint.circle(xy(0.0, 8.5), 2.2, p.mount_tip, (0.65, edge));
         }
         _ => {
             if let Some(set) = IconSet::from_ctx(ui.ctx())

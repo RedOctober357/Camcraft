@@ -1,0 +1,27 @@
+{
+  "format": "camcraft-theme/1",
+  "descriptor": {
+    "name": "Milling Slate",
+    "creator": "CamCraft milling fork",
+    "description": "Slate desktop panels, blue controls and a neutral viewport for milling."
+  },
+  "base": "dark",
+  "colors": {
+    "ink": "#323B49",
+    "ink_alt": "#3A4352",
+    "well": "#232933",
+    "border": "#525E6D",
+    "text": "#F2F5FA",
+    "text_dim": "#C1CCDA",
+    "viewport": "#2E3440",
+    "field_bg": "#2C3441",
+    "field_hover": "#415065",
+    "field_active": "#255777",
+    "accent": "#5BB5F0",
+    "accent_hover": "#80D1FF",
+    "selection_bg": "#3E6480",
+    "selection_stroke": "#71CBFF",
+    "ribbon_ink": "#D3E7F9",
+    "tool_ground": "#252B35"
+  }
+}
