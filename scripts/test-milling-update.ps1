@@ -25,7 +25,8 @@ if ($MillPost -or $WorkOffsets) {
 
 function Invoke-MillingSuite {
     param([string]$Package, [string[]]$Filters, [string[]]$Required, [string]$Log, [string]$TestTarget)
-    $suite = if ($TestTarget) { @('--test', $TestTarget) } else { @('--lib') }
+    # Keep --lib as one argument when the conditional returns a single value.
+    [string[]]$suite = if ($TestTarget) { '--test', $TestTarget } else { '--lib' }
     $lines = [System.Collections.Generic.List[string]]::new()
     & cargo test --locked -p $Package @suite -j $Jobs -- --test-threads=1 --format pretty @Filters 2>&1 |
         ForEach-Object {
