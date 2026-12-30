@@ -128,3 +128,36 @@ fn closing_the_work_coordinate_section_disarms_the_box_picker() {
     assert!(h.query_by_label("Box Point").is_none());
     assert_eq!(h.state().state.history.identity(), before);
 }
+
+#[test]
+fn switching_to_turning_and_back_restores_the_right_workspace() {
+    use crate::view_frame::ViewFrame;
+    use camcraft_app::machine::Machine;
+    use camcraft_app::testkit;
+    let _guard = snapshot_guard();
+    let _restore = RestoreDark;
+    let mut h = tabbed(ShellUi::blank(), Vec2::new(1440.0, 900.0));
+    let before = h.state().state.history.identity();
+    assert!(milling::enabled(&h.state().state));
+    assert!(h.query_by_label("CAM Root").is_some());
+    let lathe = Machine {
+        model: "Lathe".to_string(),
+        kind: Some("lathe".into()),
+        ..Machine::default()
+    };
+    testkit::machine(&h.state().state.world, "test-lathe.mch", Some(&lathe));
+    h.run_steps(5);
+    let state = &h.state().state;
+    assert_eq!(state.session_prefs.library.tabbed_milling, Some(true));
+    assert_eq!(state.cam.frame, ViewFrame::Lathe);
+    assert!(!milling::enabled(state));
+    assert_eq!(milling::view::surface(state), [0.0; 4]);
+    assert_eq!(theme::current(), theme::Tokens::DARK);
+    assert!(h.query_by_label("CAM Root").is_none());
+    testkit::machine(&state.world, "test-mill.mch", Some(&Machine::default()));
+    h.run_steps(5);
+    assert!(milling::enabled(&h.state().state));
+    assert_eq!(h.state().state.cam.frame, ViewFrame::Mill);
+    assert!(h.query_by_label("CAM Root").is_some());
+    assert_eq!(h.state().state.history.identity(), before);
+}

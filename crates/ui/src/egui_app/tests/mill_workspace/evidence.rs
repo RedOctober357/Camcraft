@@ -114,6 +114,14 @@ fn render_mill_workspace() {
     let kind = st.op_ui.params.kind();
     st.op_groups.show_only(kind, SEC_FEEDS);
     capture(&mut h, "tool");
+    if reference == "turning" {
+        let state = &h.state().state;
+        assert_eq!(state.session_prefs.library.tabbed_milling, Some(true));
+        assert_eq!(state.cam.frame, crate::view_frame::ViewFrame::Lathe);
+        assert!(!milling::enabled(state));
+        assert!(h.query_by_label("CAM Root").is_none());
+        return;
+    }
     if matches!(reference.as_str(), "original" | "colors") {
         return;
     }

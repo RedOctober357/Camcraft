@@ -46,11 +46,12 @@ function Set-MillingEnv {
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 try {
     Write-Host "Isolated configuration, logs and requested captures in $root"
-    foreach ($key in 'CONFIG_DIR','MACHINES','TOOLS','COMPONENTS','RECIPES','FIXTURES','POSTS','UI_LINK_DIR','THEME_DIR') {
+    foreach ($key in 'CONFIG_DIR','MACHINES','TOOLS','COMPONENTS','RECIPES','FIXTURES','POSTS','UI_LINK_DIR') {
         $folder = Join-Path $root $key
         [IO.Directory]::CreateDirectory($folder) | Out-Null
         Set-MillingEnv "CAMCRAFT_$key" $folder
     }
+    Set-MillingEnv 'CAMCRAFT_THEMES' (Resolve-Path -LiteralPath 'assets/themes').Path
     Set-MillingEnv 'CAMCRAFT_UI_LINK' 'off'
     Set-MillingEnv 'CAMCRAFT_NO_SEED' '1'
     Set-MillingEnv 'CAMCRAFT_NO_SCCACHE' '1'
@@ -72,26 +73,32 @@ try {
         'post_pick::default_post::','::milling::ribbon::behavior::','::milling::browser::',
         '::mill_tabs::tests::compact::','::catalog_filters::mill_picker::','::mill_workspace::sidebars::',
         '::mill_workspace::desktop::','viewport_hud::mill_corner::tests::',
+        'switching_to_turning_and_back_restores_the_right_workspace',
         'work_offset_search_starts_typing_in_the_full_setup_and_can_undo'
     )
     if ($Screenshots) {
         Set-MillingEnv 'CAMCRAFT_MILL_REBUILD_PATHS' '1'
-        foreach ($name in 'desktop','small','classic') {
+        foreach ($name in 'desktop','small','classic','turning') {
             $folder = Join-Path $root $name
             Set-MillingEnv 'CAMCRAFT_MILL_SHOTS' $folder
-            Set-MillingEnv 'CAMCRAFT_MILL_REFERENCE' $(if ($name -eq 'classic') { 'original' } else { '' })
+            Set-MillingEnv 'CAMCRAFT_MILL_REFERENCE' $(if ($name -eq 'classic') { 'original' } elseif ($name -eq 'turning') { 'turning' } else { '' })
+            if ($name -eq 'turning') {
+                $sample = Resolve-Path -LiteralPath 'examples/catalog/turning/bushing/bushing.camproj'
+                Set-MillingEnv 'CAMCRAFT_MILL_SAMPLE' $sample.Path
+                Set-MillingEnv 'CAMCRAFT_MILL_OP' 'Bore finish'
+            }
             Set-MillingEnv 'CAMCRAFT_MILL_NARROW' $(if ($name -eq 'small') { '1' } else { '' })
             Set-MillingEnv 'CAMCRAFT_MILL_FULL_HD' $(if ($name -eq 'desktop') { '1' } else { '' })
             Invoke-MillingSuite -Package 'camcraft-ui' -Log (Join-Path $root "$name.log") -Filters @(
                 '--ignored','render_mill_workspace'
             ) -Required @('::render_mill_workspace')
-            $images = if ($name -eq 'classic') { @('tool') } else { @('tool','setup','heights','library') }
+            $images = if ($name -in 'classic','turning') { @('tool') } else { @('tool','setup','heights','library') }
             foreach ($image in $images) {
                 $path = Join-Path $folder "$image.png"
                 if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing capture $path" }
             }
         }
-        Write-Host "Inspect the desktop, small and classic folders under $root before accepting the update."
+        Write-Host "Inspect the desktop, small, classic and turning folders under $root before accepting the update."
     }
     Write-Host 'Focused tests passed. Run the repository checks and verify the packaged app next.'
 } finally {
