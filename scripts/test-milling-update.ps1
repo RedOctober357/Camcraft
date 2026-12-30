@@ -81,13 +81,14 @@ try {
 
     Invoke-MillingSuite -Package 'camcraft-ui' -Log (Join-Path $root 'ui.log') -Filters @(
         'post_pick::default_post','first_setup','post_process_window::library','structural::folder_refresh',
-        'mill_tabs','mill_tool','milling::','mill_workspace','setup_home::mill','milling_offset_filter',
+        'mill_tabs','mill_tool','milling::','mill_workspace','setup_home::mill','setup_home::compact','milling_offset_filter',
         'searchable_combo','source_size','setup_wcs','catalog_filters::mill_','viewport_hud::mill_cube','viewport_hud::mill_corner'
     ) -Required @(
         'post_pick::default_post::','::milling::ribbon::behavior::','::milling::browser::',
         '::mill_tabs::tests::compact::','::catalog_filters::mill_picker::','::mill_workspace::sidebars::',
         '::mill_workspace::desktop::','viewport_hud::mill_corner::tests::',
         'switching_to_turning_and_back_restores_the_right_workspace',
+        'post_caption_keeps_the_script_name_and_registry_warnings',
         'work_offset_search_starts_typing_in_the_full_setup_and_can_undo'
     )
     if ($Screenshots) {

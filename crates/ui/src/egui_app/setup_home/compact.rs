@@ -7,7 +7,7 @@ use crate::egui_app::{
     milling::{self, MillTab},
 };
 use crate::state::UiTarget;
-use camcraft_app::{machine::Kind, model, setup_mount};
+use camcraft_app::{machine::Kind, model, schema::PostRef, setup_mount};
 use egui::{Align, Layout, ScrollArea, Ui};
 
 const TABS: [MillTab; 3] = [MillTab::Setup, MillTab::Stock, MillTab::Post];
@@ -133,19 +133,35 @@ pub(super) fn page(
 }
 
 fn post_row(ui: &mut Ui, state: &mut State, ctx: Option<&str>) {
-    let post = app::panes::status_chips::setup_post_words(&state.world, ctx);
-    if choose(ui, "Post", post) {
+    let post = setup_mount::post_of(&state.world, ctx);
+    let words = app::panes::status_chips::setup_post_words(&state.world, ctx);
+    let caption = post_caption(&post, &words);
+    if choose(ui, "Post", caption, Some(&words)) {
         state.open_post_window(ctx.unwrap_or_default());
     }
 }
 
-fn choose(ui: &mut Ui, label: &str, value: String) -> bool {
+// Keep the identifying end of a local path visible on small screens. A
+// missing built-in or unresolved selection must retain its full warning.
+fn post_caption<'a>(post: &PostRef, words: &'a str) -> &'a str {
+    if let PostRef::File(_) = post {
+        words
+            .rsplit(['/', '\\'])
+            .next()
+            .filter(|s| !s.is_empty())
+            .unwrap_or(words)
+    } else {
+        words
+    }
+}
+
+fn choose(ui: &mut Ui, label: &str, value: &str, detail: Option<&str>) -> bool {
     layout::prop_row(ui, label, |ui| {
-        let pick = egui::Button::new(egui::RichText::new(&value))
+        let pick = egui::Button::new(egui::RichText::new(value))
             .truncate()
             .min_size(egui::vec2(ui.available_width(), 24.0));
         app::fields::named(ui.add(pick), &format!("Change {label}"))
-            .on_hover_text(format!("Select {label}\n{value}"))
+            .on_hover_text(format!("Select {label}\n{}", detail.unwrap_or(value)))
             .clicked()
     })
 }
@@ -161,7 +177,7 @@ fn models(ui: &mut Ui, state: &mut State) {
     }
     layout::group_open(ui, "Model", None, models.len() <= 3, |ui| {
         for name in models {
-            if choose(ui, "Model", name.clone()) {
+            if choose(ui, "Model", &name, None) {
                 crate::actions::target(state, UiTarget::Model(name));
                 break;
             }
@@ -238,7 +254,7 @@ fn machine(
     // controls and table editor without repeating them on every visit.
     if lines.is_empty() && (group.fact)(state, ctx).0 == Check::Set {
         let mount = setup_mount::machine_of(&state.world, ctx);
-        if choose(ui, "Machine", setup_mount::machine_label(&mount)) {
+        if choose(ui, "Machine", &setup_mount::machine_label(&mount), None) {
             state.open_machines_window(ctx.unwrap_or_default());
         }
         layout::group_open(ui, "Machine details", None, false, |ui| {
@@ -247,4 +263,16 @@ fn machine(
     } else {
         super::rows(ui, state, ctx, group, lines);
     }
+}
+
+#[test]
+fn post_caption_keeps_the_script_name_and_registry_warnings() {
+    for path in ["mill/post.cps", r"mill\post.cps", "post.cps"] {
+        assert_eq!(post_caption(&PostRef::File(path.into()), path), "post.cps");
+    }
+    let warning = "Custom/old (built-in, missing)";
+    assert_eq!(
+        post_caption(&PostRef::Named("Custom/old".into()), warning),
+        warning
+    );
 }
