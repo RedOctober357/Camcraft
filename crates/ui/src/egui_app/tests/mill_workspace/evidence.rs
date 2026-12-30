@@ -285,6 +285,15 @@ fn installed_library_sample() {
                     camcraft_app::setup_offsets::index(&h.state().state.world, Some(&active)),
                     n
                 );
+                let saved = project::save_text(&h.state().state.world).expect("save selection");
+                let mut reopened = ShellUi::blank();
+                let loaded = project::load_document_text(&saved).expect("reopen selection");
+                assert!(reopened.state.adopt_loaded_document(loaded));
+                check_post(&reopened.state, &id);
+                assert_eq!(
+                    camcraft_app::setup_offsets::index(&reopened.state.world, Some(&active)),
+                    n
+                );
                 h.state_mut().state.run(CommandKind::Undo);
                 h.run_steps(3);
                 assert_eq!(
@@ -294,7 +303,7 @@ fn installed_library_sample() {
                 assert!(
                     before == project::save_text(&h.state().state.world).expect("restored program")
                 );
-                eprintln!("Offset search, selection and undo passed for {term}");
+                eprintln!("Offset search, selection, reopen and undo passed for {term}");
             }
         }
     }

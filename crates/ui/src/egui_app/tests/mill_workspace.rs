@@ -246,6 +246,11 @@ fn work_offset_search_starts_typing_in_the_full_setup_and_can_undo() {
         h.run_steps(4);
         if key != Some(Key::Escape) {
             assert_eq!(index(&h.state().state), 61);
+            let text = project::save_text(&h.state().state.world).expect("save offset");
+            let mut reopened = ShellUi::blank();
+            let loaded = project::load_document_text(&text).expect("load selected offset");
+            assert!(reopened.state.adopt_loaded_document(loaded));
+            assert_eq!(index(&reopened.state), 61);
             h.state_mut().state.run(CommandKind::Undo);
             h.run_steps(3);
         }
