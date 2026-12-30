@@ -115,7 +115,6 @@ pub(crate) fn slate_or_original(original: Tokens, mode: ColorVision) -> Tokens {
         border: Color32::from_rgb(82, 94, 109),
         text: Color32::from_rgb(242, 245, 250),
         text_dim: Color32::from_rgb(193, 204, 218),
-        text_faint: Color32::from_rgb(178, 187, 200),
         viewport: Color32::from_rgb(46, 52, 64),
         field_bg: Color32::from_rgb(44, 52, 65),
         field_hover: Color32::from_rgb(65, 80, 101),

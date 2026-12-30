@@ -101,7 +101,7 @@ impl Controls<'_> {
 
     fn row_text(&self, ui: &Ui, rect: Rect, label: &str, action: Action, enabled: bool) {
         let pal = self.pal;
-        let color = if enabled { pal.text } else { pal.text_faint };
+        let color = if enabled { pal.text } else { pal.text_dim };
         let key_width = action.key().map_or(0.0, |hint| {
             ui.painter()
                 .text(

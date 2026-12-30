@@ -125,7 +125,7 @@ impl Controls<'_> {
             p.rect_stroke(
                 rect,
                 2.0,
-                Stroke::new(1.0, pal.text_faint),
+                Stroke::new(1.0, pal.text_dim),
                 StrokeKind::Inside,
             );
         }

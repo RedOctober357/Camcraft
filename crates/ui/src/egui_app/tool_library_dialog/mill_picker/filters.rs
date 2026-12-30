@@ -180,7 +180,7 @@ fn choice(ui: &mut Ui, label: &str, active: bool, kind: Option<ToolKind>) -> boo
     }
     wash(ui, &r, r.has_focus());
     let mark = take(&mut row, 23.0).center();
-    let stroke = (1.0, if active { p.text } else { p.text_faint });
+    let stroke = (1.0, if active { p.text } else { p.text_dim });
     if radio {
         ui.painter().circle_stroke(mark, 5.5, stroke);
         if active {

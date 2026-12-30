@@ -44,7 +44,7 @@ pub(in crate::egui_app::tool_library_dialog) fn action_button(
     );
     wash(&child, &r, false);
     let p = theme::current();
-    let ink = if enabled { p.accent } else { p.text_faint };
+    let ink = if enabled { p.accent } else { p.text_dim };
     let art = Rect::from_center_size(rect.center(), Vec2::splat(18.0));
     let painter = child.painter();
     let c = art.center();

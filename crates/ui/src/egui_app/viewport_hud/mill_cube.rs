@@ -183,7 +183,7 @@ fn chip(ui: &Ui, compass: &Compass, pal: &Tokens, name: &str, icon: &str, offset
         ui.painter(),
         rect,
         icon,
-        if hot { pal.text } else { pal.text_faint },
+        if hot { pal.text } else { pal.text_dim },
     );
     let clicked = response.clicked() && !compass.orbiting;
     if hot {

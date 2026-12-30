@@ -199,7 +199,7 @@ pub(super) fn button(
             } else {
                 surface()
             },
-            if enabled { p.text } else { p.text_faint },
+            if enabled { p.text } else { p.text_dim },
         )
     };
     let border = if primary && enabled {
