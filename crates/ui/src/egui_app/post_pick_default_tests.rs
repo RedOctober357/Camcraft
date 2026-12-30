@@ -49,9 +49,7 @@ fn check_refused(state: &State) {
             .expect_err("no script")
             .contains("Select a post")
     );
-    let refusal = posting::post_setup_unwritten(&state.world)
-        .err()
-        .expect("post must refuse");
+    let refusal = posting::post_setup_unwritten(&state.world).expect_err("post must refuse");
     assert!(refusal.contains("Select a post"), "{refusal}");
     assert_eq!(unresolved(state), ["Setup1"]);
 }
@@ -198,9 +196,8 @@ fn an_unresolved_setup_stops_its_program_even_when_another_is_selected_and_after
         posting::post_of(&state.world),
         PostRef::Named("Haas".into())
     );
-    let refusal = posting::post_setup_unwritten(&state.world)
-        .err()
-        .expect("the operation still uses Setup1");
+    let refusal =
+        posting::post_setup_unwritten(&state.world).expect_err("the operation still uses Setup1");
     assert!(refusal.contains("Select a post"), "{refusal}");
 
     let text = project::save_text(&state.world).expect("save");

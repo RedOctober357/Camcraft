@@ -5,7 +5,7 @@
 //!   the shared `tool_model_view`);
 //! - Side (#4336: the default): the to-scale side view with dimension
 //!   lines (`side_view`).
-//! Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
+//!
 //! The maintainer asked to keep the 3D preview and to build on it ("as
 //! running weirdly shape tools requires models"). Display only: the view
 //! and its orbit are view state, and nothing here queues a command.
@@ -26,6 +26,7 @@
 //! the mesh again, a still frame does not.
 //! Provenance: our own pane; no HSMWorks material involved.
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use crate::egui_app::layout::checkbox;
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
