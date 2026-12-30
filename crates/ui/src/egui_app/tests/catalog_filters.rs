@@ -8,6 +8,7 @@ use egui::accesskit::Role;
 use super::*;
 
 mod my_tools;
+mod mill_picker;
 mod mill_tool;
 mod shelf;
 mod tool_use;

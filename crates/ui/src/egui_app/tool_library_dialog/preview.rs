@@ -146,7 +146,7 @@ pub(crate) fn projects() -> u64 {
 
 /// The screen mesh of `mesh`, projected again only when the mesh, its
 /// parts, the rect, the orbit or the theme's part inks changed.
-fn projected(view: &View, mesh: &Arc<[Triangle]>, parts: &Arc<[Part]>, rect: Rect, orbit: &Orbit) -> Arc<egui::Mesh> {
+pub(super) fn projected(view: &View, mesh: &Arc<[Triangle]>, parts: &Arc<[Part]>, rect: Rect, orbit: &Orbit) -> Arc<egui::Mesh> {
     project_in(&PROJ, view, mesh, parts, rect, orbit)
 }
 

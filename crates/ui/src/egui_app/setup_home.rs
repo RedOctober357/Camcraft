@@ -32,6 +32,7 @@ use super::op_page::groups::{self, Check, Marks};
 use super::theme::Tokens;
 
 mod bodies;
+mod compact;
 mod mill;
 pub(super) mod part_turn;
 pub(super) mod checklist;
@@ -129,6 +130,12 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &UiTarget, pal: &Toke
     state.setup_groups.armed = crate::pick_collectors::current(state).and_then(crate::pick_collectors::Collector::group);
     let to = state.setup_groups.follow(target, ctx.unwrap_or_default());
     let prompt = ask(state, target, ctx);
+    if super::milling::compact(ui) {
+        compact::page(ui, state, ctx, to, prompt, pal);
+        let typing = super::op_page::keys::typing(ui, pane);
+        state.op_page.typing = super::op_page::keys::register(ui, state, pane, typing);
+        return;
+    }
     menu::header(ui, state, ctx, pal);
     let focused = mill::strip(ui, state, ctx, to, prompt, pal);
     let mut area = ScrollArea::vertical();

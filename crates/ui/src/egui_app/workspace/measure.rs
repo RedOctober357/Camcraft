@@ -2,6 +2,7 @@
 //! #5229): the cards, their bodies, and the view's room. Read by checks,
 //! overlays and the tests; engine-free in its signatures.
 //! Provenance: our own code; no HSMWorks material involved.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use egui::Rect;
 use solidcraft_ui_kit::panel_runtime::{HostSection, egui_rect};
@@ -25,6 +26,9 @@ impl Workspace {
     /// The cards of the last frame, then the view.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn rects(&self) -> Vec<PaneRect> {
+        if let Some(rects) = &self.desk.rects {
+            return rects.clone();
+        }
         let mut out: Vec<PaneRect> = self
             .engine
             .as_ref()
@@ -62,6 +66,9 @@ impl Workspace {
     /// floating; the view's room for the view.
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn rect_of(&self, tab: &Tab) -> Option<Rect> {
+        if let Some(rects) = &self.desk.rects {
+            return rects.iter().find(|p| p.tab == *tab).map(|p| p.card);
+        }
         if matches!(tab, Tab::Viewport) {
             return self.view.is_positive().then_some(self.view);
         }
@@ -71,6 +78,9 @@ impl Workspace {
     /// The body of the card that holds `tab` (under its header).
     #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn body_of(&self, tab: &Tab) -> Option<Rect> {
+        if let Some(rects) = &self.desk.rects {
+            return rects.iter().find(|p| p.tab == *tab).map(|p| p.body);
+        }
         if matches!(tab, Tab::Viewport) {
             return self.rect_of(tab);
         }

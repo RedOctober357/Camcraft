@@ -1,5 +1,6 @@
 //! Viewport WGSL, moved verbatim from viewport.rs.
 //! Provenance: our existing shaders, from public graphics literature.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 pub(super) const SHADER: &str = "
 // The verdict / selection palette rides the uniform (M13.4's
@@ -7,7 +8,7 @@ pub(super) const SHADER: &str = "
 struct U { mvp: mat4x4<f32>, eye: vec3<f32>, wire: f32,
            clean: vec4<f32>, rest: vec4<f32>, gouge: vec4<f32>,
            unjudged: vec4<f32>, hot: vec4<f32>, warm: vec4<f32>,
-           wire_ink: vec4<f32>, vp: vec4<f32> };
+           wire_ink: vec4<f32>, vp: vec4<f32>, editor_surface: vec4<f32> };
 @group(0) @binding(0) var<uniform> u: U;
 
 struct VSOut {
@@ -46,7 +47,14 @@ fn lit(world: vec3<f32>, sel: f32, cls: f32, open: f32) -> vec4<f32> {
     let to_eye = normalize(u.eye - world);
     let halfv = normalize(key_dir + to_eye);
     let spec = pow(max(abs(dot(n, halfv)), 0.0), 24.0) * 0.35 * key * open;
-    let base = vec3<f32>(0.66, 0.70, 0.76) * light + vec3<f32>(spec);
+    // Neutral workpiece material for the slate editor. Only the plain
+    // model is tinted. Selected faces, strikes and stock keep their inks.
+    var base = vec3<f32>(0.66, 0.70, 0.76) * light + vec3<f32>(spec);
+    if u.editor_surface.w > 0.0 {
+        let overhead = abs(dot(n, normalize(vec3<f32>(0.35, 0.37, 0.84))));
+        let value = (0.24 + 0.63 * overhead + 0.07 * fill) * open;
+        base = mix(base, u.editor_surface.xyz * value + vec3<f32>(spec * 0.4), u.editor_surface.w);
+    }
     let hot = u.hot.xyz * light + vec3<f32>(spec);
     // #339 slice 4: a fixture the selected op strikes wears the gouge
     // colour (class STRUCK_CLASS; plain models carry class 0).

@@ -9,6 +9,7 @@
 //! `Queue::write_buffer` lands at submit time, so a per-draw uniform tint
 //! would silently take the last frame's color - one uniform means one
 //! upload per frame and one draw call.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 
 use egui_wgpu::wgpu;
@@ -65,7 +66,8 @@ pub(crate) const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth3
 /// `struct U`: mvp + eye + wire (80 bytes), six palette vec4s, the
 /// wireframe edge ink of the live ground (#698), then the overlay line
 /// geometry `vp` (#2958: target size, half width, half width + 1 px).
-const UNIFORM_SIZE: u64 = 80 + 8 * 16;
+/// The last vec4 is the optional editor surface tint and lighting mix.
+const UNIFORM_SIZE: u64 = 80 + 9 * 16;
 
 /// One triangle-soup part for the GPU: world-space vertices (transform
 /// applied by the caller), plus selection and kind flags. Stock parts are
@@ -112,6 +114,7 @@ pub struct View3D {
     /// The verdict/selection palette the next render uploads (M13.4;
     /// the shell sets it from the world's colour-vision mode).
     palette: crate::egui_app::colorvision::Semantic,
+    pub(crate) editor_surface: [f32; 4],
     vertex_buf: wgpu::Buffer,
     index_buf: wgpu::Buffer,
     /// Total indices; `[0, model_index_count)` are models,

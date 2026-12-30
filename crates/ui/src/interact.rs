@@ -21,6 +21,7 @@
 //! the drafts every frame, and the two shells must show one truth.
 //! Provenance: our own code, from our own imgui app (M1-era, specced from
 //! public CAM conventions; see app.rs's history and ROADMAP).
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use camcraft_app::geometry::feature;
 use camcraft_app::geometry::{Aabb, Point3, transform_point};
@@ -1472,7 +1473,9 @@ pub(crate) fn shown_picks(state: &State) -> Vec<GeoSel> {
     if let Some(d) = state.axis_pick.as_ref().filter(|d| d.picking.is_some()) {
         return [&d.axes.y, &d.axes.x].into_iter().flatten().flat_map(|p| p.picks.clone()).collect();
     }
-    if state.op_ui.name.is_empty() || state.hidden_paths.contains(&state.op_ui.name) {
+    if state.op_ui.name.is_empty() || state.hidden_paths.contains(&state.op_ui.name)
+        || !crate::egui_app::milling::view::show_source(state, &state.op_ui.name)
+    {
         return Vec::new(); // nothing open: nothing picked to pin down
     }
     let op = model::find_by_name(&state.world, &state.op_ui.name).and_then(|e| model::operation_of(&state.world, &e));

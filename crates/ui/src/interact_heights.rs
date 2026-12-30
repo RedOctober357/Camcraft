@@ -1,4 +1,5 @@
 //! Height-plane helpers for `interact::height_planes` (split from `crates/ui/src/interact.rs`).
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use camcraft_app::model;
 use camcraft_app::operation::{self, Height, OpParams};
@@ -9,6 +10,15 @@ use crate::state::State;
 /// typed name is not) and its eye is on.
 pub(crate) fn operation_shown(state: &State) -> bool {
     let name = &state.op_ui.name;
+    // In the tabbed mill editor, show planes beside the height controls.
+    // Simulations keep their usual overlays.
+    if state.sim.is_none() && state.program_sim.is_none() && crate::egui_app::milling::enabled(state)
+        && (!state.section_shown(crate::egui_app::op_tabs::SEC_HEIGHTS)
+            || !matches!(state.pane_target(), crate::state::UiTarget::Operation(ref target) if target == name))
+        && crate::egui_app::op_page::mill_target(state, name)
+    {
+        return false;
+    }
     // #8304: a playback shows one setup, and the planes of another have no place in it.
     !name.is_empty() && !crate::play_setup::elsewhere(state, name)
         && !state.hidden_paths.contains(name)

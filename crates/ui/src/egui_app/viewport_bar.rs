@@ -17,9 +17,12 @@
 //! keeps its old effect: `Frame` is a queued command, the toggles are direct
 //! view-state writes (the camera's immediate-mode exemption).
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use crate::actions;
 use crate::state::{DisplayMode, DragMode, State};
 use crate::viewport::ProjectionMode;
+
+mod mill_strip;
 
 /// Button side, the gap between buttons, the ribbon's inner padding and its
 /// margin from the pane's bottom edge.
@@ -267,8 +270,13 @@ pub(crate) fn draw(
     // The ribbon is a kit navigation card: panel ground, border rim. Its
     // corner is revD's card radius (#5231).
     let radius = pill_radius();
-    ui.painter().rect_filled(bar, radius, ink.bar);
-    ui.painter().rect_stroke(bar, radius, stroke, egui::StrokeKind::Inside);
+    let mill = (bar.height() <= BAR_H + 0.5 && super::viewport_hud::mill_navigation(state)).then(super::theme::current);
+    if let Some(pal) = &mill {
+        mill_strip::ground(ui, bar, pal);
+    } else {
+        ui.painter().rect_filled(bar, radius, ink.bar);
+        ui.painter().rect_stroke(bar, radius, stroke, egui::StrokeKind::Inside);
+    }
     // The pill is a toolbar for assistive tools; hover only, so the
     // viewport under it keeps its pointer (as each button below).
     let pill = ui.interact(bar, ui.scope_id().with("viewport_display_pill"), egui::Sense::hover());
@@ -282,6 +290,14 @@ pub(crate) fn draw(
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lab));
         if hov && state.drag.is_none() {
             resp.on_hover_text(tip);
+        }
+        if let Some(pal) = &mill {
+            let live = super::viewport_toolbar::live(state, kind);
+            let s = mill_strip::button(ui, pal, r, hov, active, live);
+            if !mill_strip::glyph(ui, kind, r, s, live) {
+                glyphs::draw(ui, kind, r, s, ink.triad, state.cam.projection);
+            }
+            continue;
         }
         let fill = if hov { ink.button_hover } else { ink.button };
         ui.painter().rect_filled(r, 5.0, fill);

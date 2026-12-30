@@ -8,9 +8,16 @@ use super::{colorvision, theme::Tokens};
 use crate::state::State;
 
 mod browser;
+mod button;
+pub(crate) use button::button_sized;
+pub(super) mod outline;
+mod presentation;
+pub(super) use presentation::{caption, editor, measured};
+pub(crate) use presentation::{compact, measure};
 pub(crate) mod glyphs;
 pub(super) mod ribbon;
 mod strip;
+pub(crate) mod view;
 pub(super) use browser::{assignment, setup_line};
 pub(crate) use strip::{MillTab, strip};
 
@@ -28,6 +35,12 @@ pub(crate) fn enabled(state: &State) -> bool {
     state.session_prefs.library.tabbed_milling == Some(true)
         && machine::kind_of(&state.world) == Kind::Mill
         && machine::active_work_kind(&state.world) == Kind::Mill
+}
+
+pub(super) const BROWSER: &str = "camcraft.milling.browser";
+
+pub(super) fn in_browser(ui: &Ui) -> bool {
+    ui.stack().iter().any(|s| s.tags().contains(BROWSER))
 }
 
 pub(crate) fn tool_number(number: u32) -> String {

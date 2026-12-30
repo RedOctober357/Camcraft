@@ -10,11 +10,13 @@
 //! `camcraft_tools::cutting` (public sources named there); no vendor
 //! material or text.
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::Ui;
 
 use camcraft_app::cutting;
 use camcraft_app::model;
-use camcraft_app::tools::ToolMaterial;
+use camcraft_app::schema::Operation;
+use camcraft_app::tools::{Tool, ToolMaterial};
 use camcraft_app::units;
 
 use super::fields::combo;
@@ -32,10 +34,50 @@ pub(super) fn cutting_group(ui: &mut Ui, state: &mut State, name: &str) {
     else {
         return;
     };
-    group(ui, "Cutting data", None, |ui| body(ui, state, name, &op));
+    group(ui, "Cutting data", None, |ui| body(ui, state, name, &op, true));
 }
 
-fn body(ui: &mut Ui, state: &mut State, name: &str, op: &camcraft_app::schema::Operation) {
+/// The milling form separates operation overrides from edits of a shared
+/// cutter. Both use the draft's current tool and this operation's setup.
+pub(super) fn operation_speeds(ui: &mut Ui, state: &mut State, name: &str, op: &Operation) -> Option<Tool> {
+    let shown = state.drafted_operation(name, op.clone());
+    let tool = model::find_by_name(&state.world, &shown.tool).and_then(|e| model::tool_of(&state.world, &e))?;
+    camcraft_app::posting::spins_spindle(tool.kind).then(|| speeds(ui, state, name, &shown, &tool))
+}
+
+/// Tool material, flutes and shared RPM still use ChangeTool. Suggestions
+/// still require explicit approval with a clean operation draft.
+pub(super) fn shared_group(ui: &mut Ui, state: &mut State, name: &str, op: &Operation) {
+    let title = "Shared tool and material";
+    if super::layout::field_find::pending(ui.ctx()).is_some() {
+        let id = super::layout::group_id(ui, title);
+        ui.data_mut(|d| d.insert_persisted(id, true));
+    }
+    super::layout::group_open(ui, title, None, false, |ui| {
+        super::layout::consequence_wide(ui, "Tool edits apply immediately to every operation using this cutter.");
+        body(ui, state, name, op, false);
+    });
+}
+
+fn speeds(ui: &mut Ui, state: &mut State, name: &str, op: &Operation, tool: &Tool) -> Tool {
+    use super::tool_library_dialog::{recipes_derived, recipes_fill};
+    let posted = camcraft_app::cutting_rows::rpm_in(&state.world, op.setup.as_deref(), tool);
+    let mut shown = Tool { rpm: posted, ..tool.clone() };
+    super::spindle_row::op_row(ui, state, name, op, &shown);
+    for note in cutting::spindle_override_notes(&state.world, op, tool) {
+        hint(ui, &note);
+    }
+    // Vc and fz use the operation's speed override when present.
+    shown.rpm = op.spindle_rpm.unwrap_or(posted);
+    let vc_line = recipes_fill::surface_speed(shown.diameter, shown.rpm).map_or_else(
+        || "not stated (needs tool diameter and spindle rpm)".to_owned(),
+        |vc| recipes_derived::vc_text(vc, state.units()),
+    );
+    prop_row(ui, "Surface speed (Vc)", |ui| list_row(ui, vc_line));
+    shown
+}
+
+fn body(ui: &mut Ui, state: &mut State, name: &str, op: &Operation, inline_speeds: bool) {
     // The rows show the tool and the speed of the page; what is not applied
     // yet holds the suggestion back.
     let dirty = state.has_page_edits();
@@ -88,16 +130,10 @@ fn body(ui: &mut Ui, state: &mut State, name: &str, op: &camcraft_app::schema::O
             // (Skipped on a frame that already queued a tool change, so
             // two ChangeTools never race on one tool.)
             super::spindle_row::row(ui, state, &tool_name, &tool, op);
-            // #8143: the speed that posts, not the tool's own, is what the op row names.
-            let posted = camcraft_app::cutting_rows::rpm_in(&state.world, op.setup.as_deref(), &tool);
-            super::spindle_row::op_row(ui, state, name, op, &camcraft_app::tools::Tool { rpm: posted, ..tool.clone() });
-            for note in cutting::spindle_override_notes(&state.world, op, &tool) {
-                hint(ui, &note);
+            if inline_speeds {
+                let shown = speeds(ui, state, name, op, &tool);
+                op_chip_load_rows(ui, state, &shown);
             }
-            // Vc and fz of this operation read the speed it runs at: its
-            // own spindle speed when set (#5172), else the tool's.
-            let op_tool = camcraft_app::tools::Tool { rpm: op.spindle_rpm.unwrap_or_else(|| camcraft_app::cutting_rows::rpm_in(&state.world, op.setup.as_deref(), &tool)), ..tool.clone() };
-            op_chip_load_rows(ui, state, &op_tool, u);
         }
     }
 
@@ -184,13 +220,9 @@ fn body(ui: &mut Ui, state: &mut State, name: &str, op: &camcraft_app::schema::O
     }
 }
 
-fn op_chip_load_rows(ui: &mut Ui, state: &mut State, tool: &camcraft_app::tools::Tool, u: units::Unit) {
+pub(super) fn op_chip_load_rows(ui: &mut Ui, state: &mut State, tool: &Tool) {
     use super::tool_library_dialog::{recipes_derived, recipes_fill, recipes_speeds};
-    let vc_line = recipes_fill::surface_speed(tool.diameter, tool.rpm).map_or_else(
-        || "not stated (needs tool diameter and spindle rpm)".to_owned(),
-        |vc| recipes_derived::vc_text(vc, u),
-    );
-    prop_row(ui, "Surface speed (Vc)", |ui| list_row(ui, vc_line));
+    let u = state.units();
     let refusal = recipes_speeds::fz_refusal(tool.rpm, tool.flutes);
     let (prec, speed) = match u {
         units::Unit::Millimeters => (3, 0.001),

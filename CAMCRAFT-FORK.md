@@ -18,6 +18,20 @@ Copy the following request into a new session when you want to update the fork.
 - Track upstream validation, geometry, controller and simulation fixes. Adapt the presentation to the updated command model. Resolve conflicting sections individually. Avoid blanket “ours” or “theirs” resolutions. Keep fork-only code in small focused modules with narrow connections to upstream.
 - Never commit the user's Fusion post, personal controller scripts, machine or tool libraries, private samples, local profiles, rendered job captures or absolute personal paths. Never send output to a controller as part of UI verification.
 
+## Verify the candidate
+
+From the temporary checkout, run the focused checks below with PowerShell 7, Git, the Rust toolchain and the native build dependencies available. Leave the original checkout available. Use separate target directories if the other checkout is building.
+
+```powershell
+git diff --check
+pwsh -NoProfile -File scripts/test-milling-update.ps1 -Screenshots
+cargo xtask gate quick --base main
+```
+
+Use the pinned upstream commit for the gate's base if the local mirror still points to a different commit. The test script runs the application and UI suites against isolated directories, checks for missing suites, and prints a temporary folder for the logs and the three requested sets of native images. Keep these images local. If graphics are unavailable, run the tests without `-Screenshots` and complete the visual check on a graphics-capable machine before release. A test that was renamed upstream may need a corresponding filter update. Check the new coverage.
+
+Check the editor after opening a document, after a fresh setup, after changing the post and after reopening a saved job. Verify a previously working post fallback, a refusal, a probe, a drilled hole, a rotary operation, an edited tool, Cancel, Undo and the layout toggle. Compare representative NC output on private copies when a merge changes motion or posting. Verify offsets, rotary clamp and release order, and the limits on probing independently.
+
 ## Before publishing an update
 
 Use an isolated configuration, test tool and post directories and scratch copies of projects. Run the focused UI and application regression tests and the repository checks. Pay attention to changes to dependencies and compiler versions. Rebuild the actual native app, verify the package and inspect representative screenshots of the approved milling layout at desktop and smaller sizes. Also inspect the classic layout and a non-milling workspace. Verify the user inputs are unchanged. A merge that builds can still lose behavior.

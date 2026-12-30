@@ -194,7 +194,7 @@ fn header(ui: &mut Ui, state: &mut State, source: ToolSource, refresh: &mut bool
 
 /// A selection that no row shows is dropped, so no hidden tool stays the
 /// target of an action.
-fn drop_hidden(state: &mut State, source: ToolSource, view: &View) {
+pub(super) fn drop_hidden(state: &mut State, source: ToolSource, view: &View) {
     let query = !state.tool_search.trim().is_empty();
     let Some(page) = state.tool_library.as_mut().map(|v| v.shelf.of_mut(source)) else { return };
     let Some(name) = page.selected.clone() else { return };

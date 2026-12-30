@@ -1,5 +1,6 @@
 //! Browser eye lists, the selection and toolpath tests, and framing the camera (#6203 split).
 //! Provenance: our own app state, moved out of state.rs along its domain seams (#6203).
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use super::*;
 
@@ -127,5 +128,6 @@ impl State {
             projection: self.cam.projection,
             ..Camera::frame(center, radius).with_frame(self.cam.frame)
         };
+        crate::egui_app::milling::view::frame(self, half);
     }
 }

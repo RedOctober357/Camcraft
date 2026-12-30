@@ -1194,6 +1194,7 @@ pub struct State {
     /// or popup over the image must never orbit).
     pub viewport_hot: bool,
     pub cam: Camera,
+    pub(crate) mill_view: crate::egui_app::milling::view::View,
     /// Models hidden in the viewport (eye toggle in the browser). View
     /// state like the camera - not undoable, not saved; a hidden model
     /// still cuts: visibility is display, not suppression (a toolpath

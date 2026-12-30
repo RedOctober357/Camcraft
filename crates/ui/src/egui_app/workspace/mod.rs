@@ -28,6 +28,7 @@ pub(crate) mod fold_state;
 mod issues_fold; mod issues_height;
 pub(crate) mod issues_tip;
 mod measure;
+mod mill;
 mod places;
 mod setups;
 pub(crate) use setups::keep_at_close;
@@ -62,6 +63,9 @@ use engine::Engine;
 /// room).
 pub(crate) trait PaneBody {
     fn draw(&mut self, ui: &mut egui::Ui, tab: &Tab);
+
+    fn milling_caption(&self) -> Option<String> { None }
+    fn browser_menu(&mut self, _ui: &mut egui::Ui) {}
 
     /// The picture that is the ground under the cards (#5354): the 3D
     /// view's target, drawn over the whole of `ground_of`. `None` keeps
@@ -109,6 +113,7 @@ pub(crate) struct Workspace {
     zone: below_view::BelowView,
     // Last automatic widths, discarded on a manual resize or layout load.
     auto_sides: Option<[f32; 2]>,
+    desk: mill::Desk,
 }
 
 impl Workspace {
@@ -132,12 +137,13 @@ impl Workspace {
             issues_pill: Default::default(),
             zone: Default::default(),
             auto_sides: None,
+            desk: mill::Desk::default(),
         }
     }
 
     /// The default layout: Browser | view | Properties.
     pub(crate) fn default_layout() -> Self {
-        Self { auto_sides: Some(places::NATIVE_SIDES), ..Self::over(places::default_layout()) }
+        Self { auto_sides: Some(places::NATIVE_SIDES), desk: mill::Desk::standard(), ..Self::over(places::default_layout()) }
     }
 
     /// The layout the window starts with (#2339): the last setup the user
@@ -171,6 +177,7 @@ impl Workspace {
     /// Swap the whole placement (a loaded setup). The folds start over:
     /// the fold law reads them from the collapsed cards.
     fn replace(&mut self, layout: Layout) -> Result<(), String> {
+        self.desk = mill::Desk::default();
         self.auto_sides = None;
         self.folds.clear();
         self.zone.forget();
@@ -185,6 +192,7 @@ impl Workspace {
 
     /// The default layout back, every card unfolded.
     fn reset(&mut self) {
+        self.desk = mill::Desk::standard();
         self.auto_sides = Some(places::NATIVE_SIDES);
         self.folds.clear();
         self.zone.forget();
@@ -368,6 +376,12 @@ impl Workspace {
     /// `body`. A refusal of the engine goes to the status line; the view
     /// still draws.
     pub(crate) fn show<B: PaneBody + ?Sized>(&mut self, ui: &mut egui::Ui, pal: &Tokens, body: &mut B) {
+        self.desk.rects = None;
+        if let Some(title) = body.milling_caption()
+            && self.mill_workspace(ui, pal, body, &title)
+        {
+            return;
+        }
         let Some(engine) = self.engine.as_mut() else {
             self.view = ui.max_rect();
             body.draw(ui, &Tab::Viewport);
@@ -389,7 +403,9 @@ impl Workspace {
             state.clear_reason("Panel layout");
         }
         let Some(engine) = self.engine.as_mut() else { return };
-        fold_header::paint(ui, engine, state, pal);
+        if self.desk.rects.is_none() {
+            fold_header::paint(ui, engine, state, pal);
+        }
         // #5503: the Issues pill at the lower left, while its card is folded.
         let _pill_span = crate::frame_cost::span("ui/issues.pill");
         if let Err(why) = issues_fold::pill(ui, engine, state, &mut self.issues_pill, pal) {

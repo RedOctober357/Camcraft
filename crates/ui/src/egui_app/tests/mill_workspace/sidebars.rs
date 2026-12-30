@@ -85,7 +85,7 @@ fn proposed_stock_then_machine(first: UiTarget) {
         h.state().state.setup_groups.mill_focus(),
         Some(HomeGroup::Stock)
     );
-    h.get_by_role_and_label(Role::Tab, "Machine tab").click();
+    h.get_by_role_and_label(Role::Tab, "Setup tab").click();
     h.run_steps(4);
     assert_eq!(
         h.state().state.setup_groups.mill_focus(),
@@ -125,7 +125,7 @@ fn missing_workholding_does_not_steal_machine_after_visiting_setup_tools() {
         h.state().state.setup_groups.mill_focus(),
         Some(HomeGroup::Tools)
     );
-    h.get_by_role_and_label(Role::Tab, "Machine tab").click();
+    h.get_by_role_and_label(Role::Tab, "Setup tab").click();
     h.run_steps(4);
     assert_eq!(
         h.state().state.setup_groups.mill_focus(),

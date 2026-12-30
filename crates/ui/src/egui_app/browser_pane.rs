@@ -6,6 +6,7 @@
 //! setup itself, of an operation and of an entry activate nothing.
 //! Provenance: our own port of the imgui browser (our code) and the
 //! maintainer's per-node behaviour (#343); no HSMWorks material consulted.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use std::collections::HashMap;
 
@@ -27,9 +28,28 @@ use super::theme::{Tokens, clamp};
 #[path = "cut_recipe_dialog.rs"]
 pub(super) mod cut_recipe_dialog;
 
+/// Keep tree controls in the header while the browser floats over the view.
+pub(super) fn mill_menu(ui: &mut Ui, state: &mut State) {
+    ui.menu_button("…", |ui| {
+        for (open, caption) in [(true, "Expand all"), (false, "Collapse all")] {
+            if button(ui, caption).clicked() {
+                state.set_browser_open(open);
+                close_view_door(ui);
+            }
+        }
+        ui.separator();
+        view_menu(ui, state);
+    }).response.on_hover_text("Browser view and visibility");
+}
+
 /// The browser pane.
 pub fn browser(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconSet>) {
     shelf_popup::sync(ui.ctx(), state);
+    if super::milling::in_browser(ui) {
+        fit_to_pane(ui);
+        tree(ui, state, pal, icons);
+        return;
+    }
     // One compact chrome row: the view
     // switches behind a door, and the two whole-tree gestures beside
     // it. The tree starts right under it instead of under five rows
@@ -78,12 +98,24 @@ fn fit_to_pane(ui: &mut Ui) {
 }
 
 fn tree(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconSet>) {
-    let (rows, leaves) = browser_rows(state);
+    let mut show_setups = true;
+    if super::milling::in_browser(ui) {
+        let (root, setups) = super::milling::outline::roots(ui, state, pal);
+        if !root { return }
+        show_setups = setups;
+    }
+    let (mut rows, mut leaves) = browser_rows(state);
+    if !show_setups && let Some(start) = leaves.iter().position(|l| matches!(l, Leaf::Parent(_))) {
+        rows.drain(..start);
+        leaves.drain(..start);
+    }
     let setups = op_setups(state, &leaves);
     // The kit's menus read the state while the kit holds the Browser's own
     // gesture state: take that out for the pass and put it back.
     let mut kit = std::mem::take(&mut state.browser);
-    let (drawn, acts) = browser_kit::show_with_menus(ui, &mut kit, &rows, &leaves, &setups, icons, &|ix| super::browser_menu::items(state, &leaves, ix));
+    let (drawn, acts) = super::milling::outline::tree(ui, state, &rows, &leaves, |ui| {
+        browser_kit::show_with_menus(ui, &mut kit, &rows, &leaves, &setups, icons, &|ix| super::browser_menu::items(state, &leaves, ix))
+    });
     state.browser = kit;
     let rename_row = super::model_group_menu::tree_rename(ui, state, &drawn, &leaves);
     for act in acts {

@@ -7,6 +7,7 @@
 //! Provenance: our own code, moved unchanged from the native frame
 //! (shell.rs at M-a, from our own spike), specced from the wgpu/egui-wgpu
 //! docs.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use egui_wgpu::wgpu;
 
@@ -201,6 +202,7 @@ pub(crate) fn encode(
     let live = super::colorvision::palette_live(&state.session_prefs);
     let pal = &live;
     view.set_palette(pal);
+    view.editor_surface = super::milling::view::surface(state);
     view.set_effects(state.effects());
     if let Some(se) = stock_eye.as_mut() {
         se.set_palette(pal);

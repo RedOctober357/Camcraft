@@ -32,7 +32,11 @@ mod header;
 pub(crate) use header::CHOOSE;
 pub(super) mod keys;
 mod menu;
+mod mill_fields;
 mod mill_tabs;
+
+/// Only the focused Heights view puts its orientation controls on a separate tab.
+pub(super) const INDEX_ON_AXIS_TAB: &str = "camcraft.mill.index_on_axis_tab";
 mod page_fit;
 mod plan_b;
 mod summary;
@@ -74,6 +78,17 @@ pub(super) fn tabbed_milling(state: &State) -> bool {
         .and_then(|e| e.entity_view(w).try_get::<&Operation>(|op| op.setup.clone()))
         .flatten();
     mill_tabs::enabled(state, setup.as_deref())
+}
+
+/// Decide which editor owns a newly selected operation before the page
+/// synchronizes its draft. The operation can belong to an inactive setup.
+pub(crate) fn mill_target(state: &State, target: &str) -> bool {
+    use camcraft_app::world::EntityViewGet;
+
+    let w = &state.world;
+    model::find_by_name(w, target)
+        .and_then(|e| e.entity_view(w).try_get::<&Operation>(|op| (op.params.kind(), op.setup.clone())))
+        .is_some_and(|(kind, setup)| mill_tabs::kind_enabled(state, kind, setup.as_deref()))
 }
 
 /// Caption for the floating editor, even before its draft has been synchronized.

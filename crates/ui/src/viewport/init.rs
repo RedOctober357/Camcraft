@@ -1,5 +1,6 @@
 //! Viewport construction and target lifecycle.
 //! Provenance: our existing wgpu resource setup, from the wgpu documentation.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use super::{View3D, UNIFORM_SIZE, arrow, line_px, pipes, shader::SHADER, wide};
 use egui_wgpu::wgpu;
@@ -91,6 +92,7 @@ impl View3D {
             bind_group,
             uniform,
             palette: crate::egui_app::colorvision::Semantic::OFF,
+            editor_surface: [0.0; 4],
             vertex_buf,
             index_buf,
             index_count: 0,

@@ -13,6 +13,7 @@
 //! viewport does. Everything it changes is view state (state.rs: never saved, not a command
 //! of the document).
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 pub(crate) use super::viewport_bar::Nav;
 #[cfg(test)]
 pub(crate) use super::viewport_bar::pick_through_label;
@@ -21,6 +22,15 @@ use super::viewport_toolbar;
 use crate::state::State;
 use crate::viewport::Camera;
 use solidcraft_ui_kit::view_compass::{self, Compass, Drag, ViewAction, ViewAxes};
+
+mod mill_cube;
+mod mill_corner;
+pub(super) use mill_corner::offer as offer_mill_corner;
+
+/// Playback and program verification keep the standard viewport controls.
+pub(super) fn mill_navigation(state: &State) -> bool {
+    state.sim.is_none() && state.program_sim.is_none() && super::milling::enabled(state)
+}
 
 /// Side of the compass's pick footprint. A pane too small to host the furniture (narrow
 /// docked window, the tiny harness before layout) gets no hud at all - the viewport keeps
@@ -41,6 +51,7 @@ pub(crate) struct Hud {
     /// The pick footprint: a click outside it never reaches the compass. The compass is
     /// centred on it.
     pub compass: egui::Rect,
+    corner: Option<mill_corner::Corner>,
     /// The bottom control ribbon (`viewport_bar`), grey background.
     pub bar: egui::Rect,
     nav: Vec<(Nav, egui::Rect)>,
@@ -79,7 +90,7 @@ impl Hud {
         let bar = viewport_bar::panel_rect_for(pane, expanded, n);
         let nav = viewport_bar::buttons_for(base, items);
         let controls = expanded.then(|| viewport_bar::controls_rect(bar));
-        Some(Hud { compass, bar, nav, controls })
+        Some(Hud { compass, bar, nav, controls, corner: None })
     }
 
     #[must_use]
@@ -208,6 +219,25 @@ pub(crate) fn draw(
 ) -> Option<ViewAction> {
     ensure_kit_host();
     let id = ui.scope_id().with("view_compass_drag");
+    let action = if let Some(corner) = h.corner {
+        let mut child = corner.child(ui);
+        let pointer = corner.hover(&child, state);
+        draw_compass(&mut child, h, state, pointer, font, id)
+    } else {
+        draw_compass(ui, h, state, hover, font, id)
+    };
+    viewport_bar::draw(ui, h.bar, &h.nav, state, hover);
+    action
+}
+
+fn draw_compass(
+    ui: &mut egui::Ui,
+    h: &Hud,
+    state: &mut State,
+    hover: Option<egui::Pos2>,
+    font: egui::FontId,
+    id: egui::Id,
+) -> Option<ViewAction> {
     let mut drag: Drag = ui.data_mut(|d| d.get_temp(id)).unwrap_or_default();
     let may_start = hover.is_some() && state.drag.is_none();
     let orbit = view_compass::orbit(ui, &mut drag, may_start, |p| h.on_compass(p));
@@ -226,7 +256,11 @@ pub(crate) fn draw(
         home_label: "Home".to_owned(),
         turn_around_label: Some("Turn around".to_owned()),
     };
-    let action = view_compass::show(ui, &compass);
+    let action = if mill_navigation(state) {
+        mill_cube::show(ui, &compass)
+    } else {
+        view_compass::show(ui, &compass)
+    };
     let ink = super::ground_ink::hint_ink(&super::theme::current());
     // #5495: the caption under the compass names the WCS and the view.
     let max_w = 2.0 * (MARGIN + COMPASS_PX * 0.5);
@@ -234,13 +268,12 @@ pub(crate) fn draw(
         ui.painter().layout_no_wrap(t.to_owned(), font.clone(), ink).size().x
     });
     ui.painter().text(
-        egui::pos2(h.centre().x, h.centre().y + COMPASS_RADIUS + 2.0),
+        egui::pos2(h.centre().x, h.corner.map_or(h.centre().y + COMPASS_RADIUS + 2.0, |c| c.caption_y)),
         egui::Align2::CENTER_TOP,
         text,
         font,
         ink,
     );
-    viewport_bar::draw(ui, h.bar, &h.nav, state, hover);
     action
 }
 

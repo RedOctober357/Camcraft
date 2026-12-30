@@ -35,9 +35,12 @@ const MODE_OF: [ProbeMode; 7] = [
 ];
 const DIR_OF: [ProbeDir; 5] = [ProbeDir::XPos, ProbeDir::XNeg, ProbeDir::YPos, ProbeDir::YNeg, ProbeDir::ZNeg];
 
-fn dir_combo(ui: &mut Ui, id: &str, d: &mut ProbeDir, names: &[&str], of: &[ProbeDir]) {
-    let mut i = of.iter().position(|x| x == d).unwrap_or(0);
-    combo(ui, id, &mut i, names);
+fn dir_combo(ui: &mut Ui, id: &str, d: &mut ProbeDir, names: &[&str], of: &[ProbeDir], mode_changed: bool) {
+    // An explicit change to Corner may require new X/Y directions. Simply
+    // viewing a stored operation must never rewrite an unsupported value.
+    let missing = if super::milling::compact(ui) && !mode_changed { names.len() } else { 0 };
+    let mut i = of.iter().position(|x| x == d).unwrap_or(missing);
+    combo_with_missing(ui, id, &mut i, names, Some("Choose direction"));
     if let Some(v) = of.get(i) {
         *d = *v;
     }
@@ -68,20 +71,22 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
     };
     if tab == SEC_GEO {
         let mut mi = MODE_OF.iter().position(|m| m == mode).unwrap_or(0);
+        let before = mi;
         prop_row(ui, "Find", |ui| combo(ui, "probe.mode", &mut mi, &MODES));
         if let Some(m) = MODE_OF.get(mi) {
             *mode = *m;
         }
+        let changed = before != mi;
         match *mode {
             ProbeMode::Face | ProbeMode::Edge => {
-                prop_row(ui, "Touch toward", |ui| dir_combo(ui, "probe.dir", dir, &DIRS, &DIR_OF));
+                prop_row(ui, "Touch toward", |ui| dir_combo(ui, "probe.dir", dir, &DIRS, &DIR_OF, changed));
             }
             ProbeMode::Corner => {
                 prop_row(ui, "X touch toward", |ui| {
-                    dir_combo(ui, "probe.dirx", dir, &XDIRS, &[ProbeDir::XPos, ProbeDir::XNeg]);
+                    dir_combo(ui, "probe.dirx", dir, &XDIRS, &[ProbeDir::XPos, ProbeDir::XNeg], changed);
                 });
                 prop_row(ui, "Y touch toward", |ui| {
-                    dir_combo(ui, "probe.diry", dir_y, &YDIRS, &[ProbeDir::YPos, ProbeDir::YNeg]);
+                    dir_combo(ui, "probe.diry", dir_y, &YDIRS, &[ProbeDir::YPos, ProbeDir::YNeg], changed);
                 });
             }
             ProbeMode::Bore | ProbeMode::Boss => {
@@ -93,11 +98,18 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                 hint(ui, "0 skips that axis: a web or a slot is probed in one axis only");
             }
         }
-        field(ui, "Expected contact");
-        prop_row(ui, "X", |ui| num(ui, u, &mut target[0]));
-        prop_row(ui, "Y", |ui| num(ui, u, &mut target[1]));
-        prop_row(ui, "Z", |ui| num(ui, u, &mut target[2]));
-        hint(ui, "face: the point touched; edge / corner: the top edge point or vertex; bore / boss / rectangle: the centre at its top");
+        let mut contact = |ui: &mut Ui| {
+            prop_row(ui, "X", |ui| num(ui, u, &mut target[0]));
+            prop_row(ui, "Y", |ui| num(ui, u, &mut target[1]));
+            prop_row(ui, "Z", |ui| num(ui, u, &mut target[2]));
+            hint(ui, "face: the point touched; edge / corner: the top edge point or vertex; bore / boss / rectangle: the centre at its top");
+        };
+        if super::milling::compact(ui) {
+            group(ui, "Expected contact", None, contact);
+        } else {
+            field(ui, "Expected contact");
+            contact(ui);
+        }
     }
     if tab == SEC_HEIGHTS {
         height_editor(ui, "Clearance (safe plane)", world, op_ctx.as_deref(), clearance_z, "probe.clearance");
@@ -108,7 +120,11 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
         prop_row(ui, "Back-off", |ui| num(ui, u, backoff));
         prop_row(ui, "Depth below edge", |ui| num(ui, u, depth));
         prop_row(ui, "Corner inset", |ui| num(ui, u, inset));
-        hint(ui, "the probe distance is a search LIMIT past the expected contact, not a destination: the probe stops where it touches, and alarms if nothing trips by then - keep it small (over 2 mm is flagged)");
+        if super::milling::compact(ui) {
+            super::layout::consequence_wide(ui, "Probe distance limits travel beyond expected contact. The probe stops on contact or alarms at the limit. Distances over 2 mm are flagged.");
+        } else {
+            hint(ui, "the probe distance is a search LIMIT past the expected contact, not a destination: the probe stops where it touches, and alarms if nothing trips by then - keep it small (over 2 mm is flagged)");
+        }
     }
     if tab == SEC_FEEDS {
         prop_row(ui, "Seek feed", |ui| num_feed(ui, u, fast_feed));
@@ -116,8 +132,11 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
     }
     if tab == SEC_MACHINE {
         let mut ri = set_wcs.map_or(0, |s| usize::from(s) + 1);
-        prop_row(ui, "Result", |ui| combo(ui, "probe.result", &mut ri, &RESULTS));
-        *set_wcs = ri.checked_sub(1).and_then(|s| u8::try_from(s).ok()).filter(|s| *s <= 5);
+        let before = ri;
+        prop_row(ui, "Result", |ui| combo_with_missing(ui, "probe.result", &mut ri, &RESULTS, Some("Unsupported result")));
+        if ri != before || !super::milling::compact(ui) {
+            *set_wcs = ri.checked_sub(1).and_then(|s| u8::try_from(s).ok()).filter(|s| *s <= 5);
+        }
         prop_row(ui, "Tolerance", |ui| num(ui, u, tolerance));
         hint(ui, "a found position further than this from the model stops the program with a message");
     }

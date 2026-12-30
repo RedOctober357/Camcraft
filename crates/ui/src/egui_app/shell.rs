@@ -128,12 +128,17 @@ pub(crate) fn shell_layout(
         .exact_size(panes::menu_bar_h(&pal))
         .show(ui, |ui| panes::app_bar(ui, &mut *state, &pal, icons));
     let mill = super::milling::enabled(state);
+    let mill_ribbon = mill && !state.ribbon_view.folded;
     egui::Panel::top("ribbon")
         .frame(egui::Frame::NONE)
-        .exact_size(panes::ribbon_panel_h(&pal, state.ribbon_view.folded))
+        .exact_size(if mill_ribbon { 85.0 } else { panes::ribbon_panel_h(&pal, state.ribbon_view.folded) })
         .show(ui, |ui| {
             let _s = crate::frame_cost::span("ui/ribbon");
-            panes::ribbon(ui, &mut *state, &pal, icons);
+            if mill_ribbon {
+                super::milling::ribbon::show(ui, state);
+            } else {
+                panes::ribbon(ui, &mut *state, &pal, icons);
+            }
         });
     dock.settle(state);
     egui::Panel::bottom("status")
@@ -280,6 +285,14 @@ struct ShellTabs<'a> {
 /// The pane bodies, as the workspace seam draws them (#5228). The seam
 /// owns the permanence law (the viewport never closes or floats).
 impl PaneBody for ShellTabs<'_> {
+    fn milling_caption(&self) -> Option<String> {
+        super::milling::caption(self.state)
+    }
+
+    fn browser_menu(&mut self, ui: &mut egui::Ui) {
+        super::browser_pane::mill_menu(ui, self.state);
+    }
+
     fn ground(&self) -> Option<egui::TextureId> {
         Some(self.tex)
     }
@@ -447,6 +460,7 @@ fn viewport_panel(
     // global pointer coords imgui's viewport_rect fed the raw-event path.
     let ([rx0, ry0], [rx1, ry1]) = (parr(resp.rect.min), parr(resp.rect.max));
     state.viewport_rect = ([rx0, ry0], [rx1, ry1]);
+    super::milling::view::sync(ui, state);
     let stopped = match (card, &sim_script) {
         (Some(card), Some(sc)) => super::playback_card::draw(ui, state, card, sc),
         (None, Some(sc)) => super::playback_card::draw_bare(ui, state, at, sc),
@@ -476,7 +490,7 @@ fn viewport_panel(
     // pass draws it last, and both calls see the same rects.
     // #5892: the toolbar's buttons are the person's choice.
     let toolbar = super::viewport_toolbar::items(state);
-    let mut hud = viewport_hud::Hud::with_items(resp.rect, state.move_handles || state.rotate_handles, &toolbar);
+    let mut hud = viewport_hud::Hud::for_view(ui, state, resp.rect, &toolbar);
 
     // One wheel notch must dolly by one line in both shells: egui bakes
     // `line_scroll_speed` pixels into smooth_scroll_delta, so undo it here
@@ -555,7 +569,7 @@ fn viewport_panel(
             && viewport_hud::click(state, h, p)
         {
             let toolbar = super::viewport_toolbar::items(state);
-            hud = viewport_hud::Hud::with_items(resp.rect, state.move_handles || state.rotate_handles, &toolbar);
+            hud = viewport_hud::Hud::for_view(ui, state, resp.rect, &toolbar);
         }
         // #5892: a right-click on the toolbar opens its settings page.
         if over_hud && right_press && hud.as_ref().is_some_and(|h| h.bar.contains(p)) {

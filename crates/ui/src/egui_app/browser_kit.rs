@@ -16,6 +16,7 @@ use super::browser_live::{CANCEL_GEN, RowActions, SHOW_ISSUES};
 #[cfg(test)]
 pub(crate) use super::browser_live::{cancel_label, show_issues_label};
 use super::browser_tree::Leaf;
+use super::milling::outline;
 use super::icons::IconSet;
 use super::tree_rows::{Kind, Row, has_eye};
 pub(crate) use super::browser_state::glyph_ink;
@@ -196,7 +197,16 @@ pub(crate) fn show_with_menus(
     let index: HashMap<NodeId, usize> = ids.iter().enumerate().map(|(ix, id)| (*id, ix)).collect();
     let setup_of: HashMap<NodeId, Option<&str>> =
         setups.iter().filter_map(|(ix, s)| ids.get(*ix).map(|id| (*id, s.as_deref()))).collect();
-    let tips: Vec<String> = rows.iter().zip(leaves).map(|(row, leaf)| row_tip(row, leaf)).collect();
+    let notes = outline::notes(ui);
+    let mill = notes.is_some();
+    let tips: Vec<String> = rows.iter().zip(leaves).map(|(row, leaf)| {
+        let mut tip = row_tip(row, leaf);
+        if mill && !row.subtitle.is_empty() {
+            tip.push('\n');
+            tip.push_str(&row.subtitle);
+        }
+        tip
+    }).collect();
     // The row under the pointer has its menu button in its glyph slot.
     let (under, asked) = browser_state::pointed(ui);
     let mut now = (None, None);
@@ -213,7 +223,8 @@ pub(crate) fn show_with_menus(
     let mut opened: Vec<Act> = Vec::new();
     let room = browser_state::room(ui);
     let mut next_room = f32::INFINITY;
-    let out = Browser::new(browser, Style::default(), SCOPE).accept(&accept).keyboard(keys_free).scroll(false).show(ui, |list| {
+    let style = Style { eye_left: mill, ..Default::default() };
+    let out = Browser::new(browser, style, SCOPE).accept(&accept).keyboard(keys_free).scroll(false).show(ui, |list| {
         for (ix, (row, leaf)) in rows.iter().zip(leaves).enumerate() {
             let (Some(id), Some(key), Some(acts), Some(tip)) = (ids.get(ix), keys.get(ix), actions.get(ix), tips.get(ix)) else { continue };
             let op = matches!(leaf, Leaf::Op(_) | Leaf::Entry(_));
@@ -223,16 +234,19 @@ pub(crate) fn show_with_menus(
             // A row in work says so in words; without the icon set (no GPU
             // frame yet) the word stands for the glyph.
             let own = state.filter(|s| s.glyph.is_some() && row.live.is_none()).zip(icons);
+            let extra = notes.as_ref().and_then(|v| v.get(ix));
+            let name = extra.and_then(|d| d.caption.as_deref()).unwrap_or(&row.label);
+            let glyph = extra.and_then(|d| d.glyph);
             let kit = KitRow {
-                depth: row.depth,
+                depth: row.depth + usize::from(mill),
                 fold: match row.kind {
                     Kind::Parent(open) | Kind::ModelGroup(open) | Kind::Setup { open, .. } => Some(open),
                     _ => None,
                 },
                 // The implicit setup has no other one to hide it behind.
                 eye: (has_eye(row.kind) && !matches!(leaf, Leaf::Setup(n) if n.is_empty())).then_some(!row.hidden),
-                icon: if row.icon.is_some() { HOST_GLYPH } else { "" },
-                label: &row.label,
+                icon: if row.icon.is_some() || glyph.is_some() { HOST_GLYPH } else { "" },
+                label: name,
                 handle: Some(key),
                 name: !matches!(leaf, Leaf::Section | Leaf::Parent(_)),
                 selected: row.selected,
@@ -246,6 +260,7 @@ pub(crate) fn show_with_menus(
                 radio_hint: "Make this the active setup",
                 status: state.filter(|_| own.is_none()).and_then(|s| status_of(s.tone)),
                 secondary: match (own, state) {
+                    _ if mill && op => "",
                     (Some((s, _)), _) => {
                         let status = word_that_fits(list.ui(), row, s, room - 12.0);
                         if status.is_empty() { s.cutter.as_deref().unwrap_or_default() } else { status }
@@ -257,11 +272,12 @@ pub(crate) fn show_with_menus(
                     (None, None) => &row.suffix,
                 },
                 count: if own.is_some() || (dots && word_on_row(state).is_empty()) { GLYPH_ROOM } else if setup { "" } else { count_on_row(row) },
-                subtitle: &row.subtitle,
+                subtitle: if mill { "" } else { &row.subtitle },
                 actions: acts,
                 ..Default::default()
             };
             let build = || menus(ix);
+            let back = mill.then(|| list.ui().painter().add(egui::Shape::Noop));
             let out = list.row(Node {
                 id: *id,
                 key,
@@ -288,6 +304,10 @@ pub(crate) fn show_with_menus(
                 opened.push(Act::Menu(ix));
             }
             if let Some(rect) = out.rect.filter(|_| out.response.is_some()) {
+                if let (Some(index), Some(label)) = (back, out.label_rect) {
+                    let ui = list.ui();
+                    ui.painter().set(index, outline::plate(ui, rect, label, row, name));
+                }
                 if let Some(slot) = drawn.rects.get_mut(ix) {
                     *slot = Some(rect);
                 }
@@ -310,13 +330,18 @@ pub(crate) fn show_with_menus(
                 if out.response.as_ref().is_some_and(egui::Response::contains_pointer) {
                     now.0 = Some(*id);
                 }
-                if let Some(eye) = out.eye_rect.filter(|_| dots)
+                // Keep the status/menu slot on the trailing edge when the
+                // visibility toggle moves beside the disclosure arrow.
+                let slot = out.eye_rect.map(|eye| if mill {
+                    Rect::from_min_size(pos2(rect.right() - 3.0, eye.top()), eye.size())
+                } else { eye });
+                if let Some(eye) = slot.filter(|_| dots)
                     && browser_state::menu_button(list.ui(), *id, &row.label, eye, rect)
                 {
                     now.1 = Some(*id);
                     opened.push(Act::Menu(ix));
                 }
-                if let (Some(eye), Some((s, icons))) = (out.eye_rect, own) {
+                if let (Some(eye), Some((s, icons))) = (slot, own) {
                     if !dots {
                         paint_state(list.ui(), icons, s, eye, rect);
                     }
@@ -324,7 +349,12 @@ pub(crate) fn show_with_menus(
                         next_room = next_room.min(eye.left() - solidcraft_theme::Tokens::get().space_4 - label.left());
                     }
                 }
-                paint_glyph(list.ui(), icons, row, out.label_rect, rect, inks.get(ix).copied());
+                if let (Some(icon), Some(label)) = (glyph, out.label_rect) {
+                    let at = Rect::from_min_size(pos2(label.left() - 21.0, rect.center().y - 8.0), vec2(16.0, 16.0));
+                    super::milling::glyphs::paint(list.ui(), at, icon);
+                } else {
+                    paint_glyph(list.ui(), icons, row, out.label_rect, rect, inks.get(ix).copied());
+                }
                 name_controls(list.ui(), row, *id, &out, rect);
             }
         }

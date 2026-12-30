@@ -44,6 +44,13 @@ fn render_mill_workspace() {
         sh.state.run(CommandKind::RegenerateAll);
         sh.state.settle();
     }
+    let reference = std::env::var("CAMCRAFT_MILL_REFERENCE").unwrap_or_default();
+    if reference == "original" {
+        sh.state.session_prefs.library.tabbed_milling = Some(false);
+    } else if reference == "colors" {
+        sh.state.session_prefs.library.classic_mill_colors = true;
+    }
+    milling::desktop_defaults(&mut sh.state);
     sh.state.run(CommandKind::FrameAll);
     let zoom = std::env::var("CAMCRAFT_MILL_ZOOM")
         .ok()
@@ -51,23 +58,27 @@ fn render_mill_workspace() {
         .filter(|z| z.is_finite() && (0.25..=4.0).contains(z))
         .unwrap_or(1.0);
     sh.state.cam.dist *= zoom;
-    let size = if std::env::var_os("CAMCRAFT_MILL_NARROW").is_some() {
+    let size = if std::env::var_os("CAMCRAFT_MILL_FULL_HD").is_some() {
+        Vec2::new(1920.0, 1080.0)
+    } else if std::env::var_os("CAMCRAFT_MILL_NARROW").is_some() {
         Vec2::new(1130.0, 760.0)
     } else {
         Vec2::new(1536.0, 940.0)
     };
-    let reference = std::env::var("CAMCRAFT_MILL_REFERENCE").unwrap_or_default();
-    if reference == "original" {
-        sh.state.session_prefs.library.tabbed_milling = Some(false);
-    } else if reference == "colors" {
-        sh.state.session_prefs.library.classic_mill_colors = true;
-    }
     let mut h = tabbed(sh, size);
     let gpu = crate::headless_gpu::device().expect("offscreen adapter");
     let capture = |h: &mut Harness<'static, ShellUi>, tag: &str| {
         h.run_steps(4);
         let sh = h.state_mut();
-        let (w, hgt) = view_pass::target_extent(sh.viewport_points, 1.0);
+        // Use the very same ground and viewport crop as a desktop frame.
+        use crate::egui_app::view_lens;
+        let points = view_lens::target_points(
+            sh.state.viewport_rect,
+            sh.state.ground_rect,
+            sh.viewport_points,
+        );
+        let (w, hgt) = view_pass::target_extent(points, 1.0);
+        view_lens::settle(&mut sh.state, (w, hgt));
         let (device, queue) = (&gpu.device, &gpu.queue);
         let mut view = View3D::new(device, crate::egui_app::shell::VIEW3D_FORMAT, w, hgt);
         let scene = world::collect(&sh.state);
@@ -107,9 +118,11 @@ fn render_mill_workspace() {
         return;
     }
     for (tab, tag) in [
+        ("Tool Orientation tab", "orientation"),
         ("Geometry tab", "geometry"),
         ("Heights tab", "heights"),
         ("Passes tab", "passes"),
+        ("Cycle tab", "cycle"),
         ("Linking tab", "linking"),
         ("Results tab", "results"),
         ("Accuracy tab", "accuracy"),
@@ -128,8 +141,12 @@ fn render_mill_workspace() {
         crate::actions::target(&mut h.state_mut().state, target);
         if tag == "setup" {
             h.run_steps(3);
-            h.get_by_role_and_label(Role::Tab, "Machine tab")
-                .click_accesskit();
+            let title = if h.query_by_role_and_label(Role::Tab, "Setup tab").is_some() {
+                "Setup tab"
+            } else {
+                "Machine tab"
+            };
+            h.get_by_role_and_label(Role::Tab, title).click_accesskit();
         }
         capture(&mut h, tag);
     }
@@ -154,10 +171,21 @@ fn render_mill_workspace() {
         .state
         .choose_tool_for(ToolUse::Operation(name));
     h.run_steps(4);
-    if let Some(row) = h.query_by_role_and_label(Role::Button, "EM-0600-4FL") {
+    if !h
+        .state()
+        .state
+        .tool_library
+        .as_ref()
+        .is_some_and(|v| v.source == crate::state::ToolSource::Document)
+        && let Some(row) = h.query_by_role_and_label(Role::Button, "EM-0600-4FL")
+    {
         row.click();
     }
     capture(&mut h, "library");
+    if let Some(info) = h.query_by_role_and_label(Role::Tab, "Info") {
+        info.click_accesskit();
+        capture(&mut h, "library-info");
+    }
 }
 
 fn check_post(state: &State, id: &str) {

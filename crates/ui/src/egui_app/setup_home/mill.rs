@@ -28,7 +28,7 @@ fn tab(group: HomeGroup) -> MillTab {
 
 /// A picker must never keep changing a control on a hidden tab. Stop the
 /// same collector the ordinary page switch stops and keep its picks.
-fn focus(state: &mut State, section: Option<HomeGroup>) {
+pub(super) fn focus(state: &mut State, section: Option<HomeGroup>) {
     if let Some(pick) = pick_collectors::current(state)
         && let Some(source) = pick.group()
         && section.is_some_and(|s| s != source)
@@ -46,7 +46,7 @@ fn focus(state: &mut State, section: Option<HomeGroup>) {
 /// Keep the selected Browser row and Delete target in step with the
 /// inspector. The Machine node opens a separate library, so the Machine
 /// tab uses the setup page itself. Workholding keeps any picked body.
-fn navigate(state: &mut State, ctx: Option<&str>, section: Option<HomeGroup>) {
+pub(super) fn navigate(state: &mut State, ctx: Option<&str>, section: Option<HomeGroup>) {
     use crate::state::{SetupPage, UiTarget};
     let page = |page| UiTarget::SetupNode(ctx.unwrap_or_default().to_owned(), page);
     let target = match section {
@@ -107,7 +107,7 @@ pub(super) fn strip(
 
 /// Keep the checklist visible across tabs. Use the same explanations as
 /// the expanded groups, including setup-specific post and offset refusals.
-fn review(
+pub(super) fn review(
     ui: &mut Ui,
     state: &mut State,
     ctx: Option<&str>,

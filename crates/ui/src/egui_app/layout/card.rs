@@ -4,6 +4,7 @@
 //! (`form`, `kit_row`, `kit_fill`); no row draws anything of its own here.
 //! Provenance: our own layout rules over the SolidCraft kit's tokens and
 //! egui's documented ui stack; no vendor material.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use egui::{Align, Layout, Ui, UiBuilder, UiStackInfo, Vec2};
 
@@ -21,12 +22,14 @@ const SEVERAL: &str = "camcraft.card.several";
 /// Draw `add` as a compact card.
 pub fn card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     let mut t = solidcraft_theme::Tokens::get();
-    t.control_height = ROW_H;
+    let mill = crate::egui_app::milling::compact(ui);
+    let height = if mill { 26.0 } else { ROW_H };
+    t.control_height = height;
     let _tokens = solidcraft_theme::scoped_panel_tokens(t);
     let info = UiStackInfo::default().with_tag(TAG);
     ui.scope_builder(UiBuilder::new().ui_stack_info(info), |ui| {
-        ui.spacing_mut().item_spacing.y = ROW_GAP;
-        ui.spacing_mut().interact_size.y = ROW_H;
+        ui.spacing_mut().item_spacing.y = if mill { 4.0 } else { ROW_GAP };
+        ui.spacing_mut().interact_size.y = height;
         // Its first note is no help of the row above the card.
         super::end_rows(ui);
         add(ui)
@@ -74,5 +77,8 @@ pub(super) fn label_width(ui: &Ui, label: &str, wide: f32) -> f32 {
     let t = solidcraft_theme::Tokens::get();
     let text = solidcraft_ui_text::tr_label(label).to_owned();
     let words = ui.painter().layout_no_wrap(text, egui::FontId::proportional(t.font_label), t.dialog_label).size().x;
-    LABEL_W.max(words.ceil() + 1.0).min(wide)
+    let column = if crate::egui_app::milling::compact(ui) {
+        (ui.available_width() * 0.46).round().clamp(LABEL_W, 175.0)
+    } else { LABEL_W };
+    column.max(words.ceil() + 1.0).min(wide)
 }

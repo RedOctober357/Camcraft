@@ -84,6 +84,7 @@ impl State {
             cut_recipe_apply: false,
             browser_folds: solidcraft_ui_kit::browser::FoldMemory::default(),
             cam: Camera::default(),
+            mill_view: Default::default(),
             show_world_axes: true,
             pick_through: false,
             last_pick_entry: None,

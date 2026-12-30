@@ -15,6 +15,7 @@
 //!
 //! Provenance: rigid-frame display law (the op's own `TiltedFrame`); our
 //! own design, no vendor material.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -160,6 +161,7 @@ pub(crate) fn visit_region_outlines(
         if state.hidden_paths.contains(&name) || crate::play_setup::elsewhere(state, &name)
             || !model::is_operation(&state.world, &entity)
             || !state.selection().is_selected(&state.world, &entity)
+            || !crate::egui_app::milling::view::show_source(state, &name)
         {
             continue;
         }
@@ -213,6 +215,7 @@ pub(crate) fn shown_regions(state: &State) -> Vec<Shown> {
         if state.hidden_paths.contains(&name) || crate::play_setup::elsewhere(state, &name)
             || !model::is_operation(&state.world, &entity)
             || !state.selection().is_selected(&state.world, &entity)
+            || !crate::egui_app::milling::view::show_source(state, &name)
         {
             continue;
         }

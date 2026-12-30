@@ -11,6 +11,7 @@
 //!
 //! Provenance: behaviour specced from published CAM setup practice; the
 //! layout is our own over the `layout` form helpers; no vendor material.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use egui::{Button, RichText, Ui, Vec2};
 
@@ -225,6 +226,10 @@ fn box_anchor(ui: &mut Ui, state: &mut State) {
         let opts = [Seg::new(0_usize, "Bottom"), Seg::new(1, "Middle"), Seg::new(2, "Top")];
         kit_segments(ui, "Z level", &mut state.wcs_ui.anchor_z, &opts, Look::Inline);
     });
+    if super::milling::compact(ui) {
+        mill_points(ui, state, state.wcs_ui.anchor_z != before);
+        return;
+    }
     // #7665: a placed cell follows the level; else say a click applies it.
     if let Some(note) = crate::wcs_anchor_z::z_level_note(state, state.wcs_ui.anchor_z != before) {
         ui.label(note);
@@ -236,6 +241,40 @@ fn box_anchor(ui: &mut Ui, state: &mut State) {
         super::pick_button::collect_line(ui, crate::pick_collectors::Collector::WcsAnchor, "Click a yellow marker, a corner or a circle centre of the part in the viewport to set the origin.");
     }
     compass(ui, state);
+}
+
+/// Keep the same placement commands and collector as the full form.
+/// The on-screen compass can be opened without arming viewport picking.
+fn mill_points(ui: &mut Ui, state: &mut State, level_changed: bool) {
+    let key = ui.make_persistent_id(("mill.box.points", state.document_id()));
+    let mut grid = ui.ctx().data(|d| d.get_temp::<bool>(key)).unwrap_or_default();
+    let active = state.wcs_ui.pick_anchor;
+    prop_row(ui, "Stock Point", |ui| {
+        ui.horizontal_wrapped(|ui| {
+            if ui.selectable_label(active, "Box Point")
+                .on_hover_text("Pick a marker, corner or circle centre in the viewport").clicked()
+            {
+                if active {
+                    state.wcs_ui.pick_anchor = false;
+                } else {
+                    crate::wcs_circle_pick::arm_anchor(state);
+                }
+            }
+            if ui.toggle_value(&mut grid, "Points").on_hover_text("Show the nine positions at this Z level").changed() {
+                ui.ctx().data_mut(|d| d.insert_temp(key, grid));
+            }
+        });
+    });
+    // A Z selection may be independent of a previously placed origin.
+    if crate::wcs_anchor_z::z_level_note(state, level_changed).is_some() {
+        ui.label("To set the origin at this Z level, select a box point.");
+    }
+    if state.wcs_ui.pick_anchor {
+        super::pick_button::collect_line(ui, crate::pick_collectors::Collector::WcsAnchor, "Click a yellow marker, corner or circle centre to set the origin.");
+    }
+    if grid {
+        compass(ui, state);
+    }
 }
 
 /// The nine box points as a centred 3x3 compass of equal cells.

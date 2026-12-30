@@ -87,13 +87,19 @@ pub(in crate::egui_app) fn card(
     let pal = theme::current();
     ui.horizontal(|ui| {
         let line = if let Some((tool, number)) = current(state) {
-            if ui.available_width() >= 220.0 && let Some(model) = super::model::assigned(state, &tool) {
+            if ui.available_width() >= 220.0
+                && let Some(model) = super::model::assigned(state, &tool)
+            {
                 let (_, rect) = ui.allocate_space(Vec2::splat(21.0));
                 if ui.is_rect_visible(rect) {
                     super::preview::thumbnail(ui, rect, &model);
                 }
             }
-            format!("{} · {}", title(&tool, number), specs(&tool, state.units(), false))
+            format!(
+                "{} · {}",
+                title(&tool, number),
+                specs(&tool, state.units(), false)
+            )
         } else {
             missing(&state.op_ui.tool)
         };
@@ -138,7 +144,7 @@ fn selected(row: &ToolRow, unit: Unit, exact: bool) -> String {
 /// existing verdict and the disabled action explain that case.
 pub(super) fn compare(ui: &mut Ui, area: Rect, state: &State, choice: Option<&ToolRow>) {
     let _span = crate::frame_cost::span("ui/tool_library.compare");
-    let unit = state.units();
+    let unit = super::mill_picker::Filter::unit(state);
     let draft = current(state);
     // As in the library's detailed comparison, do not round away a real
     // difference. Show both stored metric values in that case.

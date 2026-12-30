@@ -22,24 +22,38 @@ use crate::state::State;
 use super::super::keys;
 use super::{caption, strip, table};
 
+#[path = "mill_compact_tests.rs"]
+mod compact;
+
 #[path = "mill_probe_tests.rs"]
 mod probe;
 
 type Page = Harness<'static, State>;
 
-fn editor(mut state: State) -> Page {
+fn editor(state: State) -> Page {
+    editor_in(state, false)
+}
+
+fn editor_in(mut state: State, floating: bool) -> Page {
     state.machines_pane.user_dir = Some(None);
     state.session_prefs.library.tabbed_milling = Some(true);
     state.properties_shown = true;
     state.panels_open.properties = true;
     let mut h = Harness::builder()
-        .with_size(vec2(410.0, 780.0))
+        .with_size(vec2(if floating { 390.0 } else { 410.0 }, 780.0))
         .build_ui_state(
-            |ui, state: &mut State| {
+            move |ui, state: &mut State| {
                 state.drain_frame_actions();
                 fields::typed_first::install(ui.ctx());
                 let esc = keys::before(ui.ctx(), state);
-                pages::properties(ui, state, &theme::current());
+                let pal = theme::current();
+                if floating {
+                    crate::egui_app::milling::editor(ui, &pal, |ui| {
+                        pages::properties(ui, state, &pal)
+                    });
+                } else {
+                    pages::properties(ui, state, &pal);
+                }
                 keys::after(ui.ctx(), state, esc);
             },
             state,
@@ -85,8 +99,19 @@ fn each_kind_exposes_only_its_groups_even_in_a_narrow_pane() {
             assert_eq!(h.query_all_by_role(Role::Tab).count(), 0, "{kind:?}");
             continue;
         }
+        let mut params = seed_params(kind.ordinal());
+        assert_eq!(
+            h.query_by_role_and_label(Role::Tab, "Tool Orientation tab")
+                .is_some(),
+            params.tilt_slot().is_some(),
+            "{kind:?} should expose only supported indexing"
+        );
         for &id in table::MILLING {
-            let name = format!("{} tab", caption(id));
+            let name = if kind == OpType::Drill && id == table::GroupId::Passes {
+                "Cycle tab".to_owned()
+            } else {
+                format!("{} tab", caption(id))
+            };
             let wanted = has_section(kind, id.section());
             let found = h.query_by_role_and_label(Role::Tab, &name).is_some();
             assert_eq!(found, wanted, "{kind:?} / {name}");

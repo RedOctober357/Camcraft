@@ -40,6 +40,7 @@ pub(crate) const MATERIAL: usize = 6;
 pub(crate) const USED: usize = 7;
 pub(crate) const STATE: usize = 8;
 pub(crate) const STAR: usize = 9;
+pub(super) const LENGTH: usize = 10;
 
 /// The source segments of the Library page, in the order of `Browse::source`.
 pub(crate) const SOURCES: [&str; 5] = ["All", "Shipped", MINE, "In project", "Favourites"];
@@ -49,7 +50,7 @@ pub(crate) const MINE: &str = "My tools";
 pub(crate) const ALL: usize = 0;
 pub(crate) const SHIPPED: usize = 1;
 pub(crate) const MY_TOOLS: usize = 2;
-const IN_PROJECT: usize = 3;
+pub(super) const IN_PROJECT: usize = 3;
 pub(crate) const FAVOURITES: usize = 4;
 
 pub(crate) const IN_USE: &str = "in use";
@@ -70,7 +71,7 @@ pub struct Row {
     /// [`MINE`] for a tool of the user: a shipped tool can have its name.
     note: &'static str,
     icon: Icon,
-    pub cells: [String; 10],
+    pub cells: [String; 11],
 }
 
 impl ListRow for Row {
@@ -148,6 +149,7 @@ struct Key {
 /// The view as last built.
 #[derive(Default)]
 pub struct Cache {
+    pub(super) picker: Option<super::mill_picker::Session>,
     pub(super) filter: super::mill_picker::Filter,
     key: Option<Key>,
     view: Rc<View>,
@@ -296,6 +298,7 @@ fn row(index: usize, r: &ToolRow, used: &[(String, usize)], u: Unit) -> Row {
             operations(ops),
             state.to_owned(),
             String::new(),
+            size(t.flute_len + t.shank_len, u),
         ],
     }
 }

@@ -5,6 +5,7 @@
 //! Provenance: our own port of the M-c operation page (no vendor
 //! material, strings or layouts consulted).
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::Ui;
 
 use camcraft_app::model;
@@ -17,6 +18,7 @@ use crate::state::{CommandKind, ErrorScope, State};
 
 use super::super::colorvision::text_inks;
 use super::super::layout::{kit_button, kit_primary};
+use super::super::milling;
 use super::REFUSAL_LINK_HINT;
 use crate::operation_state::{OperationState, Word};
 
@@ -57,24 +59,56 @@ pub(super) fn actions(ui: &mut Ui, state: &mut State, target: &str, live: Option
         ui.colored_label(text_inks(ui, &state.session_prefs).warn, crate::feedback::APPLY_REFUSED);
     }
     inspection(ui, state, target, live, edited);
+    let compact = milling::compact(ui);
+    if compact {
+        ui.separator();
+        if let Some(line) = state.esc_footer() {
+            super::super::layout::list_row_truncated(ui, egui::RichText::new(&line).small().weak()).on_hover_text(line);
+        }
+    }
     let generate = "Compute the toolpath (applies the edits first)";
     let apply = format!("Apply the edits of this page ({} undoes)", chord("Z"));
     let picked = super::super::layout::pane_row(ui, |ui| {
         let row = egui::vec2(ui.available_width(), solidcraft_ui_kit::row_height().max(ui.spacing().interact_size.y));
-        let layout = egui::Layout::right_to_left(egui::Align::Center);
+        let layout = egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(compact);
         ui.allocate_ui_with_layout(row, layout, |ui| {
             let mut picked = None;
-            if kit_primary(ui, true, super::GENERATE).on_hover_text(generate).clicked() {
+            let close = if edited { "Apply the edits and close this page" } else { "Close this page" };
+            if compact {
+                ui.spacing_mut().item_spacing.x = if row.x >= 345.0 { 12.0 } else { 5.0 };
+                if milling::button_sized(ui, true, "Cancel", 64.0)
+                    .on_hover_text("Discard unapplied operation edits and close. Shared tool changes and applied edits remain.")
+                    .clicked()
+                {
+                    picked = Some(Verb::Cancel);
+                }
+                if milling::button_sized(ui, true, "OK", 43.0).on_hover_text(close).clicked() {
+                    picked = Some(Verb::Close);
+                }
+            } else if kit_primary(ui, true, super::GENERATE).on_hover_text(generate).clicked() {
                 picked = Some(Verb::Generate);
             }
             // A number in the field that is being typed is an edit too.
             let on = edited || super::super::fields::numeric::editing(ui);
             let dark = crate::feedback::apply_hint(params, &state.op_ui.params, true).unwrap_or_default();
             let hint = if ahead { crate::feedback::APPLY_REFUSED } else { apply.as_str() };
-            if kit_button(ui, on, false, "Apply").on_hover_text(hint).on_disabled_hover_text(dark).clicked() {
+            if kit_button(ui, on, compact, "Apply").on_hover_text(hint).on_disabled_hover_text(dark).clicked() {
                 picked = Some(Verb::Apply);
             }
-            let close = if edited { "Apply the edits and close this page" } else { "Close this page" };
+            if compact {
+                if kit_button(ui, true, true, super::GENERATE).on_hover_text(generate).clicked() {
+                    picked = Some(Verb::Generate);
+                }
+                let label = state.op_label(target);
+                if ui.available_width() > 40.0 {
+                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        super::menu::more(ui, state, target, &label, live);
+                    });
+                } else {
+                    super::menu::more(ui, state, target, &label, live);
+                }
+                return picked;
+            }
             if kit_button(ui, true, false, "Close").on_hover_text(close).clicked() {
                 picked = Some(Verb::Close);
             }
@@ -95,7 +129,25 @@ pub(super) fn actions(ui: &mut Ui, state: &mut State, target: &str, live: Option
             start_exit_pick::disarm(state);
             state.apply_operation_params(target);
         }
-        Some(Verb::Close) => state.close_operation_editor(target),
+        Some(Verb::Close) => {
+            if compact {
+                crate::tilt_face_pick::stop(state);
+            }
+            state.close_operation_editor(target);
+        }
+        Some(Verb::Cancel) => {
+            // Closing a page normally applies its pending draft. First restore
+            // the stored operation so Cancel can never enqueue that draft.
+            crate::tilt_face_pick::disarm(state);
+            if state.has_page_edits() {
+                state.discard_page_edits();
+                if !state.has_page_edits() {
+                    state.close_property_editor();
+                }
+            } else {
+                state.close_operation_editor(target);
+            }
+        }
         None => {}
     }
 }
@@ -106,6 +158,7 @@ enum Verb {
     Generate,
     Apply,
     Close,
+    Cancel,
 }
 
 /// The refusal of the last thing that the page asked for.

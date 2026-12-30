@@ -1,0 +1,130 @@
+//! Regression coverage for the desktop milling layout, using the real shell
+//! and command queue and the built-in CamCraft test document.
+
+use super::*;
+use crate::egui_app::op_tabs::{SEC_FEEDS, SEC_GEO, SEC_HEIGHTS};
+use crate::viewport::ProjectionMode;
+
+fn contour() -> Harness<'static, ShellUi> {
+    let mut sh = ShellUi::seeded();
+    crate::actions::target(&mut sh.state, UiTarget::Operation("Contour1".into()));
+    sh.state.sync_ops_ui();
+    sh.state.op_tab = SEC_FEEDS;
+    tabbed(sh, Vec2::new(1536.0, 940.0))
+}
+
+#[test]
+fn floating_headers_restore_the_native_editors_without_mutating_the_job() {
+    let _guard = snapshot_guard();
+    let _restore = RestoreDark;
+    let mut h = contour();
+    let before = h.state().state.history.identity();
+    let width = |h: &Harness<'_, ShellUi>| h.state().dock.rect_of(&Tab::Viewport).unwrap().width();
+    let open = width(&h);
+    for (tab, label) in [(Tab::Browser, "Browser"), (Tab::Properties, "Properties")] {
+        h.get_by_role_and_label(Role::Button, &format!("Collapse {label}"))
+            .click();
+        h.run_steps(4);
+        assert!(h.state().dock.is_folded(&tab));
+        assert!(width(&h) > open);
+        h.get_by_role_and_label(Role::Button, &format!("Expand {label}"))
+            .click();
+        h.run_steps(4);
+        assert!(h.state().dock.is_shown(&tab));
+        assert_eq!(width(&h), open);
+    }
+    h.get_by_role_and_label(Role::Tab, "Tool tab");
+    assert_eq!(h.state().state.history.identity(), before);
+}
+
+#[test]
+fn browser_folders_and_named_views_are_only_view_state() {
+    let _guard = snapshot_guard();
+    let _restore = RestoreDark;
+    let mut h = contour();
+    let before = h.state().state.history.identity();
+    let row = "Browser: Contour1";
+    h.get_by_label(row);
+    h.get_by_role_and_label(Role::Button, "Setups").click();
+    h.run_steps(3);
+    assert!(h.query_by_label(row).is_none());
+    h.get_by_role_and_label(Role::Button, "Setups").click();
+    h.run_steps(3);
+    h.get_by_label(row);
+    h.get_by_role_and_label(Role::Button, "Named Views").click();
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::Button, "Isometric").click();
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::Button, "CAM Root").click();
+    h.run_steps(3);
+    assert!(h.query_by_label(row).is_none());
+    assert_eq!(h.state().state.history.identity(), before);
+}
+
+#[test]
+fn the_view_defaults_are_reversible_and_manual_choices_stick() {
+    let _guard = snapshot_guard();
+    let _restore = RestoreDark;
+    let mut h = contour();
+    let state = &mut h.state_mut().state;
+    assert!(!state.show_grid);
+    assert_eq!(state.cam.projection, ProjectionMode::Orthographic);
+    assert!(milling::view::surface(state)[3] > 0.0);
+    state.show_grid = true;
+    state.cam.projection = ProjectionMode::Perspective;
+    h.run_steps(3);
+    assert!(h.state().state.show_grid);
+    assert_eq!(h.state().state.cam.projection, ProjectionMode::Perspective);
+    h.state_mut().state.session_prefs.library.tabbed_milling = Some(false);
+    h.run_steps(3);
+    assert!(h.state().state.show_grid);
+    assert_eq!(h.state().state.cam.projection, ProjectionMode::Perspective);
+    assert_eq!(milling::view::surface(&h.state().state), [0.0; 4]);
+    assert!(h.query_by_label("CAM Root").is_none());
+}
+
+#[test]
+fn picks_and_height_guides_follow_the_visible_operation_controls() {
+    let _guard = snapshot_guard();
+    let _restore = RestoreDark;
+    let mut h = contour();
+    for (label, section, sources, planes) in [
+        ("Geometry tab", SEC_GEO, true, false),
+        ("Heights tab", SEC_HEIGHTS, true, true),
+        ("Tool tab", SEC_FEEDS, false, false),
+    ] {
+        h.get_by_role_and_label(Role::Tab, label).click_accesskit();
+        h.run_steps(4);
+        let state = &h.state().state;
+        assert_eq!(state.op_tab, section);
+        assert_eq!(
+            milling::view::show_source(state, "Contour1"),
+            sources,
+            "{label}"
+        );
+        assert_eq!(
+            crate::interact_heights::operation_shown(state),
+            planes,
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn closing_the_work_coordinate_section_disarms_the_box_picker() {
+    let _guard = snapshot_guard();
+    let _restore = RestoreDark;
+    let mut sh = ShellUi::seeded();
+    crate::actions::target(&mut sh.state, UiTarget::Wcs);
+    let mut h = tabbed(sh, Vec2::new(1536.0, 940.0));
+    let before = h.state().state.history.identity();
+    h.get_by_label("Box Point").click();
+    h.run_steps(3);
+    assert!(h.state().state.wcs_ui.pick_anchor);
+    h.get_by_role_and_label(Role::Button, "Work Coordinate System (WCS)")
+        .click();
+    h.run_steps(3);
+    assert!(!h.state().state.wcs_ui.pick_anchor);
+    assert!(h.query_by_label("Box Point").is_none());
+    assert_eq!(h.state().state.history.identity(), before);
+}

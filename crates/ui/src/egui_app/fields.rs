@@ -8,6 +8,7 @@
 //! ComboBox, the vendored egui 0.36 docs; number fields since #4603 are
 //! SolidCraft's kit number field); no vendor material involved.
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 pub(super) use egui::Ui;
 pub(super) use flecs_ecs::prelude::World;
 
@@ -298,6 +299,9 @@ fn unit_drag(ui: &mut Ui, v: &mut f64, unit: &str) -> egui::Response {
 /// edit undoable. The panel never normalizes and never refuses: the door
 /// in [`Tilt::is_sane`] owns the bounds.
 pub(super) fn orientation_editor(ui: &mut Ui, u: Unit, tilt: &mut Option<Tilt>) {
+    if ui.stack().iter().any(|s| s.tags().contains(super::op_page::INDEX_ON_AXIS_TAB)) {
+        return;
+    }
     let mut armed = tilt.is_some();
     let g = group(ui, "Tilted plane (3+2)", Some(&mut armed), |ui| {
         if let Some(t) = tilt.as_mut() {

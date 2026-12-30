@@ -11,6 +11,7 @@
 //! Provenance: our own port of the M-c height rows (the wording is
 //! `crate::operations`' law); no vendor material consulted.
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::Ui;
 
 use camcraft_app::operation::{Height, HeightReference, SrcRef};
@@ -71,7 +72,7 @@ pub(super) fn height_field(tag: &str) -> Option<&'static str> {
 
 /// #6442: an issue that names this height opens its group, also one that
 /// the user folded, and scrolls to it. It writes no value.
-fn reveal(ui: &mut Ui, title: &str, tag: &str) {
+pub(super) fn reveal(ui: &mut Ui, title: &str, tag: &str) {
     if height_field(tag).is_some_and(|key| field_find::take(ui.ctx(), key)) {
         let id = group_id(ui, title);
         ui.data_mut(|d| d.insert_persisted(id, true));
@@ -92,6 +93,18 @@ pub(super) fn radius_editor(
     height_editor_as(ui, title, world, setup, h, tag, true);
 }
 
+/// Preserve specialized names such as a drill's R plane or a rotary
+/// radius. Only ordinary Z levels have a common word in the mill editor.
+pub(super) fn mill_label(title: &str) -> &str {
+    match title {
+        "Clearance" | "Clearance Z" => "Clearance Height",
+        "Retract" | "Retract Z" => "Retract Height",
+        "Top" | "Top Z" => "Top Height",
+        "Bottom" | "Bottom Z" => "Bottom Height",
+        _ => title,
+    }
+}
+
 fn height_editor_as(
     ui: &mut Ui,
     title: &str,
@@ -101,10 +114,20 @@ fn height_editor_as(
     tag: &str,
     radius: bool,
 ) {
+    let title = if !radius && super::milling::compact(ui) { mill_label(title) } else { title };
     ui.push_id(tag, |ui| {
         reveal(ui, title, tag);
         let rows: (Echo, Shift) = if radius { (radius_echo, |_, _, _, _| 0.0) } else { (height_echo, field_shift) };
-        group(ui, title, None, |ui| height_rows(ui, world, setup, h, tag, rows));
+        let header = group_id(ui, title);
+        group(ui, title, None, |ui| {
+            let (echo_of, shift_of) = rows;
+            height_inputs(ui, world, setup, h, tag, shift_of);
+            let echo = echo_of(world, setup, op_src(ui).as_ref(), op_tilt(ui), h);
+            let ink = ui.visuals().weak_text_color();
+            if !super::heights_row::inline_result(ui, header, title, &echo, ink) {
+                row_result(ui, &echo, ink, ECHO_W);
+            }
+        });
     });
 }
 
@@ -114,7 +137,7 @@ type Echo = fn(&World, Option<&str>, Option<&SrcRef>, Option<camcraft_app::opera
 
 /// What the field of a height row subtracts from the stored number
 /// ([`field_shift`]; a radius has no work zero).
-type Shift = fn(&World, Option<&str>, Option<camcraft_app::operation::Tilt>, &Height) -> f64;
+pub(super) type Shift = fn(&World, Option<&str>, Option<camcraft_app::operation::Tilt>, &Height) -> f64;
 
 /// The retract-vs-clearance note under the Heights rows, resolved through
 /// the edited op's own source (the same frame-temp the echo reads), so a
@@ -258,12 +281,20 @@ pub(crate) fn setup_offset_text(world: &flecs_ecs::prelude::World, setup: Option
     }
 }
 
-fn height_rows(ui: &mut Ui, world: &flecs_ecs::prelude::World, setup: Option<&str>, h: &mut Height, tag: &str, (echo_of, shift_of): (Echo, Shift)) {
+/// Shared From and Offset inputs. The caller retains the echo appropriate
+/// to the operation, including the explicit no-work-offset warning.
+pub(super) fn height_inputs(ui: &mut Ui, world: &World, setup: Option<&str>, h: &mut Height, tag: &str, shift_of: Shift) {
     let u = units::of(world);
-    let src = op_src(ui);
     let mut idx = h.reference.kind_index().min(HeightReference::KIND_LABELS.len() - 1);
     let before = idx;
-    prop_row(ui, "From", |ui| combo(ui, "h_kind", &mut idx, &HeightReference::KIND_LABELS));
+    prop_row(ui, "From", |ui| {
+        if super::milling::compact(ui) && ui.available_width() >= 140.0 {
+            let (_, icon) = ui.allocate_space(egui::Vec2::splat(16.0));
+            super::milling::glyphs::paint(ui, icon, "heights");
+        }
+        combo(ui, "h_kind", &mut idx, &HeightReference::KIND_LABELS)
+            .on_hover_text(format!("{} - {SETUP_OFFSET_HINT}", setup_offset_text(world, setup)));
+    });
     if idx != before {
         set_reference(h, idx, height_tag_is_bottom(tag));
     }
@@ -279,7 +310,6 @@ fn height_rows(ui: &mut Ui, world: &flecs_ecs::prelude::World, setup: Option<&st
     // and the resolved Z under it, whole. Beside the box it had room for
     // "(= Z +2..." only.
     let tilt = op_tilt(ui);
-    let echo = echo_of(world, setup, src.as_ref(), tilt, h);
     prop_row(ui, offset_label(h.reference), |ui| {
         let shift = shift_of(world, setup, tilt, h);
         let field = height_number(ui, u, &mut h.offset, shift, |ui, v| num_rect(ui, u, v));
@@ -287,7 +317,6 @@ fn height_rows(ui: &mut Ui, world: &flecs_ecs::prelude::World, setup: Option<&st
             field_mark::paint(ui, key, field);
         }
     });
-    row_result(ui, &echo, ui.visuals().weak_text_color(), ECHO_W);
 }
 
 /// The width of the line under a height's field: "(= Z +25.000 in G54)".

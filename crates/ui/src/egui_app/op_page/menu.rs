@@ -6,6 +6,7 @@
 //!
 //! Provenance: our own code; no HSMWorks material involved.
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::{Align, Label, Layout, RichText, Ui, Vec2};
 
 use camcraft_app::model;
@@ -22,18 +23,10 @@ pub(crate) const MENU_NAME: &str = "Operation actions";
 
 /// The header row: icon, title, more-menu.
 pub(super) fn header(ui: &mut Ui, state: &mut State, target: &str, label: &str, live: Option<&Operation>, pal: &Tokens) {
-    let exists = live.is_some();
-    let has_path = exists && model::find_by_name(&state.world, target).is_some_and(|e| model::has_toolpath(&state.world, &e));
     ui.horizontal(|ui| {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             // The button is drawn first, so the title takes the cut.
-            let resp = kit_button(ui, true, true, "\u{b7}\u{b7}\u{b7}");
-            resp.ctx.accesskit_node_builder(resp.id, |b| b.set_label(MENU_NAME));
-            let resp = resp.on_hover_text(MENU_NAME);
-            let items = items(exists, has_path, state.has_page_edits());
-            if let Some(item) = solidcraft_ui_kit::Menu::button_items(&resp, &items) {
-                pick(state, target, label, &item.id);
-            }
+            more(ui, state, target, label, live);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 if let Some(op) = live {
                     kind_icon(ui, op, pal);
@@ -42,6 +35,19 @@ pub(super) fn header(ui: &mut Ui, state: &mut State, target: &str, label: &str, 
             });
         });
     });
+}
+
+/// Shared by the classic header and the floating operation editor's footer.
+pub(super) fn more(ui: &mut Ui, state: &mut State, target: &str, label: &str, live: Option<&Operation>) {
+    let exists = live.is_some();
+    let has_path = exists && model::find_by_name(&state.world, target).is_some_and(|e| model::has_toolpath(&state.world, &e));
+    let resp = kit_button(ui, true, true, "\u{b7}\u{b7}\u{b7}");
+    resp.ctx.accesskit_node_builder(resp.id, |b| b.set_label(MENU_NAME));
+    let resp = resp.on_hover_text(MENU_NAME);
+    let items = items(exists, has_path, state.has_page_edits());
+    if let Some(item) = solidcraft_ui_kit::Menu::button_items(&resp, &items) {
+        pick(state, target, label, &item.id);
+    }
 }
 
 /// The ids of the more-menu's items.
@@ -106,7 +112,8 @@ pub(super) fn rename_editor(ui: &mut Ui, state: &mut State, target: &str) {
                 || (response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                 new_label = Some(draft.clone());
             }
-            cancel_rename = button(ui, "Cancel").clicked();
+            let stop = if super::super::milling::compact(ui) { "Cancel rename" } else { "Cancel" };
+            cancel_rename = button(ui, stop).clicked();
         });
     }
     if let Some(new_label) = new_label {

@@ -9,6 +9,7 @@
 //! scroll areas of a fixed height, made for that row height.
 //! Provenance: our own window over the shared library frame (flow v2 design
 //! 2.1); no HSMWorks material involved.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use egui::{Align, Id, Layout, Rect, Ui, pos2};
 use solidcraft_theme::Tokens;
@@ -47,6 +48,7 @@ fn on_shelf(face: &frame::Face, state: &State) -> bool {
 pub(crate) fn tool_library_window(ctx: &egui::Context, state: &mut State) {
     crate::egui_app::layout::shelf_popup::sync(ctx, state);
     if state.tool_library.is_none() {
+        super::mill_picker::clear(state);
         state.tool_list.typing = false;
         return;
     }
@@ -82,6 +84,14 @@ pub(crate) fn tool_library_window(ctx: &egui::Context, state: &mut State) {
 /// The window around the page `face`; then what was asked.
 fn show(ctx: &egui::Context, state: &mut State, face: &frame::Face) {
     let shelf = on_shelf(face, state);
+    if crate::egui_app::milling::enabled(state) {
+        if shelf && matches!(face, frame::Face::List(LibraryPage::Tools, _)) {
+            super::mill_picker::show(ctx, state, face);
+            return;
+        }
+    } else {
+        super::mill_picker::clear(state);
+    }
     let editing = matches!(face, frame::Face::Tool { .. });
     let form = matches!(face, frame::Face::UserHolder);
     let whole = if let frame::Face::Whole(page) = face { Some(*page) } else { None };

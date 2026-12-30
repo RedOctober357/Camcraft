@@ -8,13 +8,15 @@
 //! queued.
 //! Provenance: our own actions after the #3663 mock-up and the SolidCraft
 //! kit's menus; no HSMWorks material involved.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use egui::Ui;
 use solidcraft_ui_kit::{Item, Menu};
 
 use crate::actions;
 use crate::browser_files::NEEDS_PICKER;
-use crate::egui_app::layout::{button, button_enabled, kit_menu, shelf_popup};
+use crate::egui_app::layout::shelf_popup;
+use super::mill_picker::{action_button, action_menu};
 use crate::egui_app::library_view::item_menu::entry;
 use crate::state::{CommandKind, State, ToolSource};
 use camcraft_app::commands::ImportMode;
@@ -45,6 +47,7 @@ const ON_DOCUMENT: &str = "Select a tool on the page \"This document\"";
 /// The footer's left slot on a list page, and (`editing`) of an open tool: there
 /// Duplicate and More only.
 pub(super) fn draw(ui: &mut Ui, state: &mut State, source: ToolSource, editing: bool) {
+    let compact = !editing && crate::egui_app::milling::enabled(state);
     let picked = super::list::selected(state);
     let document = source == ToolSource::Document;
     let mine = picked.as_ref().filter(|_| document).map(|r| r.name.clone());
@@ -56,7 +59,7 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State, source: ToolSource, editing: 
     // What copies the stored tool waits for an edit that is not applied.
     let dirty = unapplied(state, editing);
     if !editing {
-        kit_menu(ui, "tool-library-new", NEW, 0.0, |ui| {
+        action_menu(ui, compact, "tool-library-new", NEW, |ui| {
             if entry(ui, NEW_TOOL, None) {
                 actions::begin_new_tool(state);
             }
@@ -69,7 +72,7 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State, source: ToolSource, editing: 
     duplicate(ui, state, source, editing);
     if !editing {
         let (words, tip) = if document { (EDIT, "Edit the selected tool of this document") } else { (OPEN, "Show the selected tool with its drawing over the whole window. To edit it, add it to the document") };
-        if button_enabled(ui, picked.is_some(), words).on_hover_text(tip).on_disabled_hover_text(PICK_FIRST).clicked() {
+        if action_button(ui, compact, picked.is_some(), words).on_hover_text(tip).on_disabled_hover_text(PICK_FIRST).clicked() {
             match &mine {
                 Some(name) => super::list::open_row(state, name),
                 None => {
@@ -79,7 +82,7 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State, source: ToolSource, editing: 
                 }
             }
         }
-        if import_menu(ui, state) {
+        if import_menu(ui, state, compact) {
             state.import_tool_library_dialog();
         }
     }
@@ -91,7 +94,7 @@ pub(super) fn draw(ui: &mut Ui, state: &mut State, source: ToolSource, editing: 
     } else {
         first.or((!document && !own).then_some(SHIPPED))
     };
-    kit_menu(ui, "tool-library-more", MORE, 0.0, |ui| {
+    action_menu(ui, compact, "tool-library-more", MORE, |ui| {
         if entry(ui, EXPORT, dirty.as_deref()) {
             state.export_tool_library_dialog();
         }
@@ -146,7 +149,9 @@ pub(super) fn duplicate(ui: &mut Ui, state: &mut State, source: ToolSource, edit
     let first = picked.is_none().then_some(PICK_FIRST);
     let shut = first.or(super::my_tools::no_folder(state).filter(|_| !document)).or(dirty.as_deref());
     let words = if document { "A new tool of this document, copied from the selected one with its holder (one undo step)" } else { "A copy in My tools" };
-    if button_enabled(ui, shut.is_none(), DUPLICATE).on_hover_text(words).on_disabled_hover_text(shut.unwrap_or_default()).clicked()
+    let compact = !editing && crate::egui_app::milling::enabled(state)
+        && state.tool_library.as_ref().is_some_and(|v| v.shelf.whole.is_none());
+    if action_button(ui, compact, shut.is_none(), DUPLICATE).on_hover_text(words).on_disabled_hover_text(shut.unwrap_or_default()).clicked()
         && let Some(r) = &picked
     {
         if document {
@@ -168,8 +173,8 @@ const FILE: &str = "import-choose-file";
 /// Import…: a menu on SolidCraft's kit menu (#5959) with the mode, the
 /// link to the holders setting and the file row. Gives whether the file
 /// row was picked.
-fn import_menu(ui: &mut Ui, state: &mut State) -> bool {
-    let r = button(ui, IMPORT).on_hover_text("import tools from a library file: pick what happens to a taken name, then the file");
+fn import_menu(ui: &mut Ui, state: &mut State, compact: bool) -> bool {
+    let r = action_button(ui, compact, true, IMPORT).on_hover_text("import tools from a library file: pick what happens to a taken name, then the file");
     if !r.clicked() && !Menu::response_is_open(&r) {
         return false;
     }

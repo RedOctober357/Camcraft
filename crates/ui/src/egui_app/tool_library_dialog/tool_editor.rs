@@ -62,8 +62,12 @@ pub(super) fn page(ui: &mut Ui, state: &mut State) -> bool {
     };
     let heading = if d.exists { d.name.clone() } else { NEW.to_owned() };
     let wire = d.tool_kind() == camcraft_app::tools::ToolKind::Wire;
-    let mut jump = None;
-    let back = whole::head(ui, &heading, &about, |ui| jump = jumps(ui, wire));
+    // Modified for RedOctober357/Camcraft to open a tool at the cutting data grid.
+    let at = egui::Id::unique(("mill-open-cutting", &heading));
+    let requested = crate::egui_app::milling::enabled(state)
+        && ui.ctx().data_mut(|d| d.remove_temp::<bool>(at)).unwrap_or(false);
+    let mut jump = requested.then_some(ToolSection::Cutting);
+    let back = whole::head(ui, &heading, &about, |ui| jump = jumps(ui, wire).or(jump));
     scope(ui, |ui| {
         crate::egui_app::issues_card::tool_library_reasons::refusal_word(ui, state);
         if let Some(note) = state.tool_library.as_ref().and_then(|v| v.shelf.note.as_deref()) {

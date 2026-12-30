@@ -1,6 +1,9 @@
 //! Compact milling tabs for operation controls and setup pages. Original fork design and glyphs.
 
-use egui::{Align2, FontId, Key, Modifiers, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2};
+use egui::{
+    Align2, FontId, Key, Modifiers, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2,
+    vec2,
+};
 
 use super::{Tokens, glyphs};
 
@@ -37,20 +40,33 @@ impl MillTab {
             Self::Tools => ("Tools", "library", "Setup tools and tool library"),
             Self::Holding => ("Holding", "fixture", "Workholding and fixtures"),
             Self::Tool => ("Tool", "tool", "Cutter, coolant, speeds and feeds"),
-            Self::Axis => ("Tool Orientation", "axis", "Indexed tool axis and plane origin (3+2)"),
+            Self::Axis => (
+                "Tool Orientation",
+                "axis",
+                "Indexed tool axis and plane origin (3+2)",
+            ),
             Self::Geometry => ("Geometry", "geometry", "Source and selections"),
             Self::Heights => ("Heights", "heights", "Clearance, top and bottom references"),
             Self::Passes => ("Passes", "passes", "Cutting passes"),
-            Self::Cycle => ("Passes", "drill", "Cycle settings for drilling"),
+            Self::Cycle => ("Cycle", "drill", "Cycle settings for drilling"),
             Self::Linking => ("Linking", "linking", "Entry, leads and exit"),
             Self::Accuracy => ("Accuracy", "measure", "Tolerance and output"),
-            Self::Results => ("Results", "sheet", "Probe action and tolerance"),
+            Self::Results => ("Results", "probe", "Probe action and tolerance"),
             Self::All => ("All", "dots", "Show the full list of groups"),
         }
     }
 
     fn setup(self) -> bool {
-        matches!(self, Self::Setup | Self::Stock | Self::Post | Self::Machine | Self::WorkZero | Self::Tools | Self::Holding)
+        matches!(
+            self,
+            Self::Setup
+                | Self::Stock
+                | Self::Post
+                | Self::Machine
+                | Self::WorkZero
+                | Self::Tools
+                | Self::Holding
+        )
     }
 }
 
@@ -88,7 +104,8 @@ pub(crate) fn strip(
             return 30.0;
         }
         let (title, _, _) = tab.appearance();
-        let label = ui.painter()
+        let label = ui
+            .painter()
             .layout_no_wrap(title.to_owned(), font.clone(), pal.text)
             .size()
             .x
@@ -154,31 +171,45 @@ pub(crate) fn strip(
             let line = rect.shrink(0.5);
             if current {
                 p.rect_filled(rect, 0.0, pal.ink_alt);
-                p.line_segment([line.left_bottom(),line.left_top()], edge);
-                p.line_segment([line.left_top(),line.right_top()], edge);
-                p.line_segment([line.right_top(),line.right_bottom()], edge);
+                p.line_segment([line.left_bottom(), line.left_top()], edge);
+                p.line_segment([line.left_top(), line.right_top()], edge);
+                p.line_segment([line.right_top(), line.right_bottom()], edge);
             } else {
-                let fill = if response.hovered() { pal.field_hover } else { pal.text.gamma_multiply(0.065) };
-                p.rect_filled(rect.shrink2(vec2(0.5,1.0)), 0.0, fill);
+                let fill = if response.hovered() {
+                    pal.field_hover
+                } else {
+                    pal.text.gamma_multiply(0.065)
+                };
+                p.rect_filled(rect.shrink2(vec2(0.5, 1.0)), 0.0, fill);
             }
             if response.has_focus() {
-                p.rect_stroke(rect.shrink(1.5), 1.0, Stroke::new(1.0, pal.selection_stroke), StrokeKind::Inside);
+                p.rect_stroke(
+                    rect.shrink(1.5),
+                    1.0,
+                    Stroke::new(1.0, pal.selection_stroke),
+                    StrokeKind::Inside,
+                );
             }
             let center = if named {
-                p.text(pos2(rect.left() + 31.0, rect.center().y), Align2::LEFT_CENTER, label, font.clone(), pal.text);
-                pos2(rect.left()+15.5,rect.center().y)
+                p.text(
+                    pos2(rect.left() + 31.0, rect.center().y),
+                    Align2::LEFT_CENTER,
+                    label,
+                    font.clone(),
+                    pal.text,
+                );
+                pos2(rect.left() + 15.5, rect.center().y)
             } else {
                 rect.center()
             };
             if tab == MillTab::All {
                 for dx in [-5.0, 0.0, 5.0] {
-                    p.circle_filled(center + vec2(dx,0.0), 1.5, pal.text);
+                    p.circle_filled(center + vec2(dx, 0.0), 1.5, pal.text);
                 }
             } else if rect.width() >= 18.0 {
-                glyphs::paint(ui, Rect::from_center_size(center,vec2(18.0,18.0)),icon);
+                glyphs::paint(ui, Rect::from_center_size(center, vec2(18.0, 18.0)), icon);
             }
-            let title=if tab==MillTab::Cycle {"Cycle"} else {label};
-            response.on_hover_text(format!("{title}\n{tip}"));
+            response.on_hover_text(format!("{label}\n{tip}"));
         }
     }
     if let Some(id) = focus {

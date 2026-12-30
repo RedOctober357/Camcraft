@@ -1,5 +1,6 @@
 //! Offscreen viewport pass and draw-list encoding.
 //! Provenance: our existing z-buffered indexed rendering, from public graphics literature.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use super::{View3D, UNIFORM_SIZE};
 use egui_wgpu::wgpu;
@@ -70,6 +71,11 @@ impl View3D {
             data[o..o + 4].copy_from_slice(&v.to_le_bytes());
             o += 4;
         }
+        for v in self.editor_surface {
+            data[o..o + 4].copy_from_slice(&v.to_le_bytes());
+            o += 4;
+        }
+        debug_assert_eq!(o, data.len());
         queue.write_buffer(&self.uniform, 0, &data);
 
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

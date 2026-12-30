@@ -4,11 +4,13 @@
 use super::*;
 use camcraft_app::project;
 
-const TABS: [&str; 8] = [
+const TABS: [&str; 10] = [
     "Tool tab",
+    "Tool Orientation tab",
     "Geometry tab",
     "Heights tab",
     "Passes tab",
+    "Cycle tab",
     "Linking tab",
     "Results tab",
     "Accuracy tab",

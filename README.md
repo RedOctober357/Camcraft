@@ -2,6 +2,9 @@
 
 # CamCraft
 
+<!-- Modified for RedOctober357/Camcraft to support the tabbed milling workspace. -->
+**Desktop milling fork** · [Using the milling workspace](docs/ui/milling-workspace.md) · [Updating this branch safely](CAMCRAFT-FORK.md)
+
 A CAM system that turns 3D models into NC programs (G-code) for CNC milling
 machines and lathes. Written in Rust on a Flecs ECS core with an egui
 interface.

@@ -6,6 +6,7 @@ use crate::state::{CommandKind, State, ToolUse};
 use super::super::fields::{combo_owned, combo_with_missing};
 use super::super::issues_card::causes::TOOL_FIELD;
 use super::super::layout::{self, field_find, field_mark, list_row, named_by, prop_grid};
+use super::super::milling;
 use super::super::tool_library_dialog::mill_tool;
 
 /// The door from the Tool field to the tool library.
@@ -108,6 +109,56 @@ pub(super) fn library_door(ui: &mut Ui, state: &mut State) {
     }
 }
 
+/// The focused Tool tab keeps library actions beside the label, giving
+/// the document cutter picker the entire following line for long names.
+pub(super) fn mill_tool(ui: &mut Ui, state: &mut State, exists: bool) {
+    mill_tool::card(ui, state, |ui, state| {
+        let mut tools = state.tool_names();
+        let name = state.op_ui.tool.clone();
+        let index = tools.iter().position(|n| *n == name);
+        let room = ui.available_width();
+        let width = (room * 0.65).max(132.0).min(room);
+        let (choose, edit) = layout::prop_row_wide(ui, TOOL_FIELD, width, |ui| {
+            let second = ui.cursor().left() + ui.available_width() * 0.47;
+            let choose = milling::button_sized(ui, exists, "Select…", 67.0).on_hover_text(CHOOSE);
+            ui.add_space((second - ui.cursor().left()).max(0.0));
+            let edit = milling::button_sized(ui, index.is_some(), "Edit…", 54.0)
+                .on_hover_text("Edit this document tool for all operations using it")
+                .on_disabled_hover_text("Select an existing document tool first");
+            (choose, edit)
+        });
+        ui.ctx().accesskit_node_builder(choose.id, |b| b.set_label(CHOOSE));
+        let actions = choose.rect.union(edit.rect);
+        if field_find::take(ui.ctx(), TOOL_FIELD) {
+            ui.scroll_to_rect(actions, Some(egui::Align::Center));
+            choose.request_focus();
+            field_find::claimed(ui.ctx(), choose.id);
+        }
+        field_mark::paint(ui, TOOL_FIELD, actions);
+        if choose.clicked() {
+            state.choose_tool_for(ToolUse::Operation(state.op_ui.name.clone()));
+        } else if edit.clicked() {
+            super::super::tool_library_dialog::leave::open_tool(state, &name);
+        }
+
+        if !tools.is_empty() {
+            // A missing assignment has a real item of its own. Opening a
+            // page with a stale tool name must never select the first tool.
+            let mut picked = index.unwrap_or_else(|| {
+                tools.push(name);
+                tools.len() - 1
+            });
+            let before = picked;
+            let names: Vec<_> = tools.iter().map(String::as_str).collect();
+            let combo = layout::kit_dropdown(ui, "op_tool", &mut picked, &names, ui.available_width());
+            ui.ctx().accesskit_node_builder(combo.id, |b| b.set_label("Tool"));
+            if picked != before && let Some(t) = tools.get(picked) {
+                state.put_tool_in_draft(t);
+            }
+        }
+    });
+}
+
 /// The Source and Setup rows (call inside a property grid).
 pub(super) fn link_rows(ui: &mut Ui, state: &mut State, target: &str, live: Option<&Operation>) {
     // Source: the stock, one of the user's parts, or (for 2D milling,
@@ -186,7 +237,7 @@ pub(super) fn link_rows(ui: &mut Ui, state: &mut State, target: &str, live: Opti
 /// switches on for this operation. An edit of the draft, as each row here. A committed operation only - a draft
 /// takes the default (Flood) at creation and offers the row once it
 /// exists, so the row never edits a value no command would carry.
-fn coolant_row(ui: &mut Ui, state: &mut State, live: Option<&Operation>) {
+pub(super) fn coolant_row(ui: &mut Ui, state: &mut State, live: Option<&Operation>) {
     if live.is_none() {
         return;
     }
@@ -195,7 +246,13 @@ fn coolant_row(ui: &mut Ui, state: &mut State, live: Option<&Operation>) {
     let labels: Vec<String> = CoolantMode::ALL.iter().map(|m| m.label().to_owned()).collect();
     let mut idx = CoolantMode::ALL.iter().position(|m| *m == state.op_ui.coolant).unwrap_or(1);
     let before = idx;
-    labelled(ui, "Coolant", help, |ui| combo_owned(ui, "op_coolant", &mut idx, &labels));
+    labelled(ui, "Coolant", help, |ui| {
+        if milling::compact(ui) && ui.available_width() >= 130.0 {
+            let (_, rect) = ui.allocate_space(egui::Vec2::splat(16.0));
+            milling::glyphs::paint(ui, rect, "coolant");
+        }
+        combo_owned(ui, "op_coolant", &mut idx, &labels)
+    });
     if idx != before
         && let Some(m) = CoolantMode::ALL.get(idx)
     {

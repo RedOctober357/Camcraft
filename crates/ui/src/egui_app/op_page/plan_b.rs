@@ -21,6 +21,7 @@ use crate::state::State;
 
 use super::super::colorvision::text_inks;
 use super::super::layout::{banner_details, banner_key, list_row};
+use super::super::milling;
 use super::super::op_tabs::{SEC_GEO, SEC_HEIGHTS, has_section};
 use super::super::theme::Tokens;
 use super::actions::actions;
@@ -39,8 +40,16 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &str, label: &str, li
     let want = if has_section(kind, state.op_tab) { state.op_tab } else { SEC_GEO };
     let scroll_to = table::page_of(kind).and_then(|_| state.op_groups.sync_tab(kind, want));
 
-    // A. Header row and the rename editor.
-    menu::header(ui, state, target, label, live, pal);
+    // A. The floating frame already names the operation. Its actions menu
+    // lives in the fixed footer and the tab strip sits directly under the title.
+    let compact = milling::compact(ui);
+    let start = ui.cursor().min.y;
+    let (band_key, fallback) = if compact { ("mill_operation", 38.0) } else { (BAND, BAR_RESERVE) };
+    let reserve = super::super::layout::band_reserve(ui, band_key, fallback);
+    if !compact {
+        menu::header(ui, state, target, label, live, pal);
+    }
+    let focused = mill_tabs::strip(ui, state, live_setup, pal);
     menu::rename_editor(ui, state, target);
 
     // B. Status band, only for an operation that exists.
@@ -59,9 +68,26 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &str, label: &str, li
             let avail = ui.available_height();
             // 96: the band's word and Details rows, its margins, and the
             // notes under it.
-            let room = avail - super::super::layout::band_reserve(ui, BAND, BAR_RESERVE) - 80.0 - 96.0;
+            let room = avail - reserve - 80.0 - 96.0;
             let cap = room.min(avail * 0.4).max(24.0);
-            let (open, see_issues) = crate::frame_cost::time("ui/properties.op.status", || band::draw(ui, state, pal, &b, key, cap));
+            let (open, see_issues) = crate::frame_cost::time("ui/properties.op.status", || {
+                // The simple, idle cases fit a single line. All warning,
+                // review, running and issue states retain the full banner.
+                if compact && matches!(b.state, Word::Never | Word::UpToDate)
+                    && matches!(b.tone, super::super::layout::Tone::Quiet | super::super::layout::Tone::Ok)
+                    && b.busy.is_none() && b.details.is_empty() && !b.see_issues
+                {
+                    let mut line = if b.state == Word::Never { b.sub.clone() } else { format!("{} · {}", b.word, b.sub) };
+                    if let Some(est) = b.est.as_ref() {
+                        line.push_str(" · ");
+                        line.push_str(est);
+                    }
+                    super::super::layout::list_row_truncated(ui, RichText::new(&line).small().color(pal.text_dim)).on_hover_text(line);
+                    (false, false)
+                } else {
+                    band::draw(ui, state, pal, &b, key, cap)
+                }
+            });
             details_open = open;
             if see_issues {
                 state.issues_view.reveal = Some(target.to_owned());
@@ -86,10 +112,10 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &str, label: &str, li
                 state.op_groups.set_open(kind, SEC_HEIGHTS, true);
             }
             state.op_tab = SEC_HEIGHTS;
+            mill_tabs::clear_axis(ui);
         }
     }
     // Resolve the visible section before any viewport pick can be offered.
-    let focused = mill_tabs::strip(ui, state, live_setup, pal);
     if !start_exit_pick::pick_tab(&state.op_ui.params).is_some_and(|t| state.section_shown(t)) {
         start_exit_pick::disarm(state);
     }
@@ -104,7 +130,8 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &str, label: &str, li
     // D and E. The scroll: the detail list, then the groups.
     // Let the group scroll shrink as the status and notes wrap, so the
     // measured action bar keeps its space even at the minimum window size.
-    let max_h = (ui.available_height() - super::super::layout::band_reserve(ui, BAND, BAR_RESERVE)).max(0.0);
+    let above = ui.cursor().min.y - start;
+    let max_h = (ui.available_height() - reserve).max(0.0);
     let scroll = match focused {
         Some(sec) => ScrollArea::vertical().id_salt(("op_tab_scroll", target, sec)),
         None => ScrollArea::vertical().id_salt(("op_page_scroll", target)),
@@ -191,10 +218,16 @@ pub(super) fn page(ui: &mut Ui, state: &mut State, target: &str, label: &str, li
     });
 
     // F. The action band.
-    ui.set_max_width((out.inner_rect.width() - 12.0).max(120.0));
+    if !compact {
+        ui.set_max_width((out.inner_rect.width() - 12.0).max(120.0));
+    }
     let top = ui.cursor().min.y;
     crate::frame_cost::time("ui/properties.op.actions", || actions(ui, state, target, live));
-    super::super::layout::note_band(ui, BAND, ui.min_rect().bottom() - top + ui.spacing().item_spacing.y);
+    let below = ui.min_rect().bottom() - top + ui.spacing().item_spacing.y;
+    super::super::layout::note_band(ui, band_key, below);
+    if compact {
+        milling::measure(ui, above + out.content_size.y + below);
+    }
 }
 
 /// The warn hover of the Feeds group header (#6006): a blocked operation

@@ -10,6 +10,7 @@
 //! and the post's work-offset context (`posting::wcs_context`); no
 //! HSMWorks material involved.
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::Ui;
 use flecs_ecs::prelude::World;
 
@@ -235,6 +236,24 @@ pub(super) fn height_row(
     let tilt = op_tilt(ui);
     let key = super::heights_page::height_field(tag);
     ui.push_id(tag, |ui| {
+        if super::milling::compact(ui) {
+            let title = super::heights_page::mill_label(label);
+            super::heights_page::reveal(ui, title, tag);
+            let header = super::layout::group_id(ui, title);
+            super::layout::group(ui, title, None, |ui| {
+                super::heights_page::height_inputs(ui, world, setup, h, tag, field_shift);
+                if let Some(text) = hover {
+                    super::layout::hint(ui, text);
+                }
+                let r = result(world, setup, src.as_ref(), tilt, h);
+                if !matches!(r.reading, Reading::Claim | Reading::Axis)
+                    || !inline_result(ui, header, title, &r.text, ui.visuals().weak_text_color())
+                {
+                    reading(ui, session, r);
+                }
+            });
+            return;
+        }
         // #6442: an issue that names this height scrolls to its row.
         if key.is_some_and(|key| super::layout::field_find::take(ui.ctx(), key)) {
             ui.scroll_to_cursor(Some(egui::Align::Center));
@@ -257,15 +276,38 @@ pub(super) fn height_row(
         if idx != before {
             set_reference(h, idx, height_tag_is_bottom(tag));
         }
-        let r = result(world, setup, src.as_ref(), tilt, h);
-        let inks = super::colorvision::text_inks(ui, session);
-        let ink = match r.reading {
-            Reading::Unresolved => inks.warn,
-            Reading::World => ui.visuals().weak_text_color(),
-            Reading::Claim | Reading::Axis => ui.visuals().text_color(),
-        };
-        row_result(ui, &r.text, ink, CTRL_W);
+        reading(ui, session, result(world, setup, src.as_ref(), tilt, h));
     });
+}
+
+/// A short resolved level fits at the right edge of its heading. Keep
+/// long readings and unresolved warnings below the fields at full width.
+/// The caption stays a real label without changing the group's stable id.
+pub(super) fn inline_result(ui: &mut Ui, header: egui::Id, title: &str, text: &str, ink: egui::Color32) -> bool {
+    if !super::milling::compact(ui) || !(text.starts_with("(=") || text.starts_with('=')) {
+        return false;
+    }
+    let Some(head) = ui.ctx().read_response(header) else { return false };
+    let font = egui::TextStyle::Small.resolve(ui.style());
+    let words = ui.painter().layout_no_wrap(text.to_owned(), font, ink).size().x;
+    let name = ui.painter().layout_no_wrap(title.to_owned(), egui::FontId::proportional(13.0), ink).size().x;
+    if head.rect.width() < name + words + 56.0 {
+        return false;
+    }
+    let rect = head.rect.shrink2(egui::vec2(6.0, 0.0));
+    let mut line = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    super::layout::readout(&mut line, egui::RichText::new(text).small().color(ink));
+    true
+}
+
+fn reading(ui: &mut Ui, session: &camcraft_app::prefs::SessionPrefs, r: HeightResult) {
+    let inks = super::colorvision::text_inks(ui, session);
+    let ink = match r.reading {
+        Reading::Unresolved => inks.warn,
+        Reading::World => ui.visuals().weak_text_color(),
+        Reading::Claim | Reading::Axis => ui.visuals().text_color(),
+    };
+    row_result(ui, &r.text, ink, CTRL_W);
 }
 
 /// The text a folded Heights group shows for one height, and how it reads:

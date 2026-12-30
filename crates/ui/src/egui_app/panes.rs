@@ -25,6 +25,7 @@
 //! domain seams (the 400-line law); this file keeps the keyboard layer and
 //! re-exports the old names, so callers keep the `panes::` paths.
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::Ui;
 
 use crate::state::State;
@@ -74,9 +75,11 @@ pub(super) use ribbon_search::{hits as search_hits, run as search_run};
 #[cfg(test)]
 pub(super) use ribbon_fold::OPEN_NAME;
 #[cfg(test)]
-pub(super) use ribbon_search_ui::{SEARCH_NAME, take_key as take_search_key};
+pub(super) use ribbon_search_ui::SEARCH_NAME;
 #[cfg(test)]
-pub(super) use cmd::{GENERATE_NAME, label_of, ribbon_plan, text_of, tip_of};
+pub(super) use cmd::{label_of, ribbon_plan, text_of};
+pub(super) use cmd::{GENERATE_NAME, tip_of};
+pub(super) use ribbon_search_ui::take_key as take_search_key;
 #[cfg(test)]
 pub(super) use app_bar::{FEEDBACK, FILE_MENU, HELP, HELP_URL, HIDE_DONATE, NAME};
 #[cfg(test)]
@@ -88,12 +91,14 @@ pub(super) use view_menus::RIBBON;
 pub(super) use view_menus::dots;
 pub(super) use table::TABLE;
 
-pub(super) use run::run_cmd;
-pub(super) use gates::{disabled_reason, enabled};
+pub(super) use run::{run_cmd, toggle_pin};
+pub(super) use gates::{disabled_reason, enabled, follow_gate, toggled};
+pub(super) use row_plan::RowFacts;
+pub(super) use section_drop::row_text;
 #[cfg(test)]
 pub(super) use table::{Menu, id_of, menu_rows};
 #[cfg(test)]
-pub(super) use gates::{GateRoute, browser_refusal, follow_gate, gate_route, icon_of, toggled};
+pub(super) use gates::{GateRoute, browser_refusal, gate_route, icon_of};
 #[cfg(test)]
 pub(super) use menu_rows::ABOUT;
 #[cfg(test)]
@@ -101,11 +106,9 @@ pub(super) use ribbon_menus::{DROP_KEY, MenuKey};
 #[cfg(test)]
 pub(super) use ribbon_row::{GENERATE_MENU_NAME, GroupDrawn, KIT_HANDLES, RowDrawn, group_name};
 #[cfg(test)]
-pub(super) use section_drop::{drop_of, row_text};
+pub(super) use section_drop::drop_of;
 #[cfg(test)]
-pub(super) use run::toggle_pin;
-#[cfg(test)]
-pub(super) use row_plan::{RowFacts, left_groups, run_group};
+pub(super) use row_plan::{left_groups, run_group};
 #[cfg(test)]
 pub(super) use key_owner::HOLDERS;
 pub(super) use key_owner::window_on_top;

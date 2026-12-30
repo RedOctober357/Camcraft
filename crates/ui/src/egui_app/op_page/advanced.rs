@@ -11,6 +11,7 @@
 //! Provenance: our own page design over the ops proposal; behaviour of
 //! folded advanced settings is common UI practice, no vendor material.
 
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 use egui::{Align2, FontId, Id, Sense, Ui, Vec2};
 
 use camcraft_app::operation::OpType;
@@ -50,6 +51,12 @@ fn key(sec: usize) -> Id {
 pub(in crate::egui_app) fn fold(ui: &mut Ui, state: &mut State, sec: usize, draw: fn(&mut Ui, &mut State, usize)) {
     let labels = rows(state.op_ui.params.kind(), sec);
     if labels.is_empty() {
+        return;
+    }
+    // In the floating milling form the primary feeds and all height
+    // references belong together, including plunge feed and retract.
+    if super::super::milling::compact(ui) && matches!(sec, SEC_FEEDS | SEC_HEIGHTS) {
+        draw(ui, state, adv(sec));
         return;
     }
     let ctx = ui.ctx().clone();

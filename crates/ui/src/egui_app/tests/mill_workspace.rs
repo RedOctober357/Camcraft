@@ -10,6 +10,7 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::NodeT;
 
 mod corpus;
+mod desktop;
 mod evidence;
 mod sidebars;
 
@@ -35,12 +36,9 @@ fn mill_setup_sections_follow_the_browser_without_commands() {
     let mut h = tabbed(ShellUi::fresh(), Vec2::new(1280.0, 720.0));
     let before = camcraft_app::project::save_text(&h.state().state.world).expect("blank setup");
     for (title, group) in [
-        ("Machine", Some(HomeGroup::Machine)),
+        ("Setup", Some(HomeGroup::Machine)),
         ("Stock", Some(HomeGroup::Stock)),
-        ("Work zero", Some(HomeGroup::WorkZero)),
-        ("Tools", Some(HomeGroup::Tools)),
-        ("Holding", Some(HomeGroup::Workholding)),
-        ("All", None),
+        ("Post Process", Some(HomeGroup::WorkZero)),
     ] {
         let name = format!("{title} tab");
         h.get_by_role_and_label(Role::Tab, &name).click();
@@ -54,7 +52,7 @@ fn mill_setup_sections_follow_the_browser_without_commands() {
         );
     }
     for (target, tab) in [
-        (UiTarget::Wcs, "Work zero tab"),
+        (UiTarget::Wcs, "Post Process tab"),
         (UiTarget::Stock, "Stock tab"),
     ] {
         crate::actions::target(&mut h.state_mut().state, target);
@@ -125,7 +123,7 @@ fn changing_setup_tab_also_changes_what_the_browser_can_delete() {
     let _guard = snapshot_guard();
     let _restore = RestoreDark;
     for (first, tab, next) in [
-        (UiTarget::Stock, "Work zero tab", UiTarget::Wcs),
+        (UiTarget::Stock, "Post Process tab", UiTarget::Wcs),
         (UiTarget::Wcs, "Stock tab", UiTarget::Stock),
     ] {
         let mut sh = ShellUi::seeded();
@@ -154,7 +152,7 @@ fn changing_setup_tab_also_changes_what_the_browser_can_delete() {
         h.state_mut().state.run(CommandKind::Undo);
         h.run_steps(3);
         assert!(model::find_by_name(&h.state().state.world, remove).is_some());
-        h.get_by_role_and_label(Role::Tab, "Machine tab").click();
+        h.get_by_role_and_label(Role::Tab, "Setup tab").click();
         h.run_steps(3);
         assert!(h.state().state.selected_names().is_empty());
         assert!(h.state().state.machines_pane.window.is_none());

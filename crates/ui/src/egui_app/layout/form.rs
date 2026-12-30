@@ -29,6 +29,7 @@
 //! (MIT OR Apache-2.0 at the pinned rev; decision 655); the label-left
 //! property grid is the generic pattern of desktop property inspectors.
 //! No vendor material, strings or layouts copied.
+// Modified for RedOctober357/Camcraft to support the tabbed milling workspace.
 
 use egui::{Label, Response, RichText, Ui, Vec2};
 
@@ -243,6 +244,9 @@ pub fn fold_open(ctx: &egui::Context, id: egui::Id, default_open: bool) -> bool 
         .unwrap_or(default_open)
 }
 
+#[path = "mill_section.rs"]
+mod mill_section;
+
 fn group_inner<R>(
     ui: &mut Ui,
     title: &str,
@@ -252,6 +256,9 @@ fn group_inner<R>(
     add: impl FnOnce(&mut Ui) -> R,
 ) -> GroupOut<R> {
     let id = group_id(ui, title);
+    if crate::egui_app::milling::compact(ui) {
+        return mill_section::show(ui, title, enabled, default_open, switch_tip, add);
+    }
     // #5962: a group without a header switch is the kit's section. The kit
     // has no header checkbox yet, so a switched group keeps the drawing
     // below (a gap to propose to SolidCraft). Where the kit's semibold face

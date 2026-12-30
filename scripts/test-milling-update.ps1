@@ -1,0 +1,104 @@
+# On-demand verification of a candidate CamCraft milling update.
+# Invoke with pwsh -NoProfile -File scripts/test-milling-update.ps1.
+[CmdletBinding()]
+param(
+    [ValidateRange(1, 32)][int]$Jobs = 1,
+    [switch]$Screenshots
+)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+
+function Invoke-MillingSuite {
+    param([string]$Package, [string[]]$Filters, [string[]]$Required, [string]$Log)
+    $lines = [System.Collections.Generic.List[string]]::new()
+    & cargo test --locked -p $Package --lib -j $Jobs -- --test-threads=1 --format pretty @Filters 2>&1 |
+        ForEach-Object {
+            $line = "$_"
+            $lines.Add($line)
+            if ($line -match '^(running |test result:|error| +Compiling camcraft-|test .* FAILED)') {
+                Write-Host $line
+            }
+        }
+    $result = $LASTEXITCODE
+    [IO.File]::WriteAllLines($Log, $lines)
+    if ($result -ne 0) { throw "$Package failed. See $Log" }
+    # A filter with no matching tests exits successfully. Treat a missing
+    # suite as a failed check even when other matching tests ran.
+    $passed = @($lines | Where-Object { $_ -match '^test .* \.\.\. ok$' })
+    foreach ($token in $Required) {
+        if (!($passed -match [regex]::Escape($token))) {
+            throw "No passing test matched $token. Inspect the test names and $Log"
+        }
+    }
+}
+
+$root = Join-Path ([IO.Path]::GetTempPath()) ('camcraft-mill-check-' + [guid]::NewGuid().ToString('N'))
+[IO.Directory]::CreateDirectory($root) | Out-Null
+$save = @{}
+function Set-MillingEnv {
+    param([string]$Key, $Value)
+    if ([string]::IsNullOrEmpty($Value)) { $Value = [System.Management.Automation.Language.NullString]::Value }
+    if (!$save.ContainsKey($Key)) { $save[$Key] = [Environment]::GetEnvironmentVariable($Key, 'Process') }
+    [Environment]::SetEnvironmentVariable($Key, $Value, 'Process')
+}
+
+Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+try {
+    Write-Host "Isolated configuration, logs and requested captures in $root"
+    foreach ($key in 'CONFIG_DIR','MACHINES','TOOLS','COMPONENTS','RECIPES','FIXTURES','POSTS','UI_LINK_DIR','THEME_DIR') {
+        $folder = Join-Path $root $key
+        [IO.Directory]::CreateDirectory($folder) | Out-Null
+        Set-MillingEnv "CAMCRAFT_$key" $folder
+    }
+    Set-MillingEnv 'CAMCRAFT_UI_LINK' 'off'
+    Set-MillingEnv 'CAMCRAFT_NO_SEED' '1'
+    Set-MillingEnv 'CAMCRAFT_NO_SCCACHE' '1'
+    Set-MillingEnv 'RUST_MIN_STACK' '16777216'
+    Set-MillingEnv 'CARGO_INCREMENTAL' '0'
+    foreach ($key in 'MCP_PORT','MILL_PREFS','MILL_JOBS','MILL_SAMPLE','MILL_OP','MILL_OFFSET','MILL_FIND_OFFSET','MILL_REFERENCE','MILL_NARROW','MILL_ZOOM') {
+        Set-MillingEnv "CAMCRAFT_$key" ''
+    }
+
+    Invoke-MillingSuite -Package 'camcraft-app' -Log (Join-Path $root 'app.log') -Filters @(
+        'post','prefs','setup_offsets','setup_wcs','first_setup'
+    ) -Required @('posting::','post_store::')
+
+    Invoke-MillingSuite -Package 'camcraft-ui' -Log (Join-Path $root 'ui.log') -Filters @(
+        'post_pick::default_post','first_setup','post_process_window::library','structural::folder_refresh',
+        'mill_tabs','mill_tool','milling::','mill_workspace','setup_home::mill','milling_offset_filter',
+        'searchable_combo','source_size','setup_wcs','catalog_filters::mill_','viewport_hud::mill_cube','viewport_hud::mill_corner'
+    ) -Required @(
+        'post_pick::default_post::','::milling::ribbon::behavior::','::milling::browser::',
+        '::mill_tabs::tests::compact::','::catalog_filters::mill_picker::','::mill_workspace::sidebars::',
+        '::mill_workspace::desktop::','viewport_hud::mill_corner::tests::',
+        'work_offset_search_starts_typing_in_the_full_setup_and_can_undo'
+    )
+    if ($Screenshots) {
+        Set-MillingEnv 'CAMCRAFT_MILL_REBUILD_PATHS' '1'
+        foreach ($name in 'desktop','small','classic') {
+            $folder = Join-Path $root $name
+            Set-MillingEnv 'CAMCRAFT_MILL_SHOTS' $folder
+            Set-MillingEnv 'CAMCRAFT_MILL_REFERENCE' $(if ($name -eq 'classic') { 'original' } else { '' })
+            Set-MillingEnv 'CAMCRAFT_MILL_NARROW' $(if ($name -eq 'small') { '1' } else { '' })
+            Set-MillingEnv 'CAMCRAFT_MILL_FULL_HD' $(if ($name -eq 'desktop') { '1' } else { '' })
+            Invoke-MillingSuite -Package 'camcraft-ui' -Log (Join-Path $root "$name.log") -Filters @(
+                '--ignored','render_mill_workspace'
+            ) -Required @('::render_mill_workspace')
+            $images = if ($name -eq 'classic') { @('tool') } else { @('tool','setup','heights','library') }
+            foreach ($image in $images) {
+                $path = Join-Path $folder "$image.png"
+                if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing capture $path" }
+            }
+        }
+        Write-Host "Inspect the desktop, small and classic folders under $root before accepting the update."
+    }
+    Write-Host 'Focused tests passed. Run the repository checks and verify the packaged app next.'
+} finally {
+    foreach ($key in $save.Keys) {
+        $old = $save[$key]
+        if ($null -eq $old) { $old = [System.Management.Automation.Language.NullString]::Value }
+        [Environment]::SetEnvironmentVariable($key, $old, 'Process')
+    }
+    Pop-Location
+}
