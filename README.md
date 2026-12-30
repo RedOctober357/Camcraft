@@ -1,9 +1,71 @@
+<!-- Modified for RedOctober357/FusionCraft. The upstream CamCraft README follows the fork guide. -->
+
+# FusionCraft
+
+FusionCraft is a desktop milling fork of [CamCraft](https://github.com/NeoTech/Camcraft)
+for machinists who know Autodesk Fusion's Manufacture workspace. It brings
+the setup, tool and operation controls into a familiar layout while keeping
+CamCraft's toolpath engine, project files and verification checks.
+
+**[Milling guide](docs/ui/milling-workspace.md)** · **[Build a Windows package](docs/ui/milling-workspace.md#update-and-build-the-fork)** · **[Update the fork](CAMCRAFT-FORK.md)**
+
+## What changes for a milling job
+
+| Task | In FusionCraft |
+| --- | --- |
+| Set up the part | Pick a setup in the Browser. The floating editor groups the machine and work zero under **Setup**, the blank under **Stock**, and the post and work offset under **Post Process**. |
+| Find an operation | Open a group on the milling ribbon or pin a favorite strategy. The Browser shows tool numbers and estimated times when available. |
+| Choose a cutter | Open **Tool → Select** to search document, local and built-in tools. Check the preview, feeds and speeds before applying a change. |
+| Edit a toolpath | Move between **Geometry**, **Heights**, **Passes** or **Cycle**, and **Linking** without losing draft edits. The available tabs follow the strategy. |
+| Set up posting | A machine's named post takes priority over the library default for new jobs. Saved jobs keep their post selections. A missing or incompatible configured post blocks output until resolved. |
+
+The work offset picker follows the selected post. For example, when offset 61
+is labeled `G54P55`, search for `P55` or `61`. Probing has separate limits.
+The current probe operation can report and stop or target G54 through G59.
+Use a compatible CamCraft post. This fork does not include the author's
+machine-specific posts or controller macros.
+
+The slate palette and tabbed layout can each be turned off under
+**Settings → Appearance**. Other machine types keep their CamCraft layout.
+
+## Try FusionCraft
+
+The **`fusion-ui`** branch contains the desktop changes. Build it from source
+with Git, Rust 1.95 or newer and the native build tools for your platform.
+This opens the included [sample part](examples/first-part.camproj) read-only.
+
+```sh
+git clone --branch fusion-ui https://github.com/RedOctober357/FusionCraft.git
+cd FusionCraft
+cargo run --locked --release -p camcraft-ui -- --read-only examples/first-part.camproj
+```
+
+The executable still uses the CamCraft name. To keep preferences separate from
+another installation, set `CAMCRAFT_CONFIG_DIR` to a dedicated absolute folder
+before launching. The [Windows build guide](docs/ui/milling-workspace.md#update-and-build-the-fork)
+also covers portable builds and library locations.
+
+> [!WARNING]
+> This fork is experimental. Review and simulate every program and verify it
+> against your machine, tooling, work offsets and fixtures before cutting.
+
+## How updates work
+
+`main` tracks a clean snapshot of [upstream CamCraft](https://github.com/NeoTech/Camcraft).
+`fusion-ui` is the default branch and carries the milling changes. For routine
+updates, start with a [published CamCraft release](https://github.com/NeoTech/Camcraft/releases),
+preview the merge, then compare the native screens and post output on a
+temporary branch. The [update guide](CAMCRAFT-FORK.md) covers the checks.
+
+FusionCraft is an independent fork. Autodesk does not sponsor or endorse it.
+The downloads and screenshot below describe the upstream CamCraft application.
+
+<details>
+<summary><strong>Original CamCraft overview, downloads and contributor guide</strong></summary>
+
 <p align="center"><img src="assets/logo/camcraft-logo.png" alt="CamCraft logotype" width="160"></p>
 
 # CamCraft
-
-<!-- Modified for RedOctober357/Camcraft to support the tabbed milling workspace. -->
-**Desktop milling fork** · [Using the milling workspace](docs/ui/milling-workspace.md) · [Updating this branch safely](CAMCRAFT-FORK.md)
 
 A CAM system that turns 3D models into NC programs (G-code) for CNC milling
 machines and lathes. Written in Rust on a Flecs ECS core with an egui
@@ -403,6 +465,8 @@ If you'd rather support it another way, you can
 **Sponsor** button at the top of the repository page. Contributions go
 toward more agent subscriptions, which means more agents working through the
 issue list.
+
+</details>
 
 ## License
 

@@ -1,14 +1,55 @@
-# Updating this CamCraft milling fork
+# Updating FusionCraft
+
+[FusionCraft](README.md) is a desktop milling fork of
+[CamCraft](https://github.com/NeoTech/Camcraft). The default branch,
+`fusion-ui`, contains the custom workspace. Keep `main` at the upstream
+snapshot used for the last integration. Always start the integration from
+`fusion-ui` so the existing milling changes are part of the test.
 
 Copy the following request into a new session when you want to update the fork.
 
-> Update RedOctober357/Camcraft from NeoTech/Camcraft, preserving the native milling workspace on fusion-ui. Read CAMCRAFT-FORK.md and docs/ui/milling-workspace.md first. Check the remotes and current work, preview the merge, and do the integration on a temporary branch based on my existing fusion-ui head. Preserve the milling layout, all native commands and safety checks, my default post and extended work offsets, and upstream fixes. Verify both layouts and show current native screenshots. Publish tested source only to my fork. Keep main as a clean upstream mirror, keep private data local and leave upstream PR 9381 alone.
+> Update RedOctober357/FusionCraft to the latest compatible CamCraft release from NeoTech/Camcraft. Keep the current version if that release is already included. Read CAMCRAFT-FORK.md and docs/ui/milling-workspace.md first. Check the remotes and current work, preview the merge, and do the integration on a temporary branch based on my existing fusion-ui head. Preserve the milling layout, all native commands and safety checks, my default post and extended work offsets, and upstream fixes. Verify both layouts and show current native screenshots. Publish tested source only to my fork. Keep main as a clean upstream mirror and keep private data local.
+
+## Choose a snapshot
+
+For a fresh clone of `RedOctober357/FusionCraft` on `fusion-ui`, add the source
+remote and a local tracking branch for the mirror if they are missing.
+
+```sh
+git remote add upstream https://github.com/NeoTech/Camcraft.git
+git branch --track main origin/main
+```
+
+For routine updates, choose a stable `vX.Y.0` tag from
+[upstream releases](https://github.com/NeoTech/Camcraft/releases). Check that
+the release commit is in upstream's `main` history. If `fusion-ui` already
+contains that commit, keep the current build. If the release and the mirror
+have diverged, inspect their history before proceeding. Never move the
+mirror backwards.
+
+For example, to inspect a published tag, replace `v0.34.0` below with the
+chosen release. Use the resulting commit ID throughout the review.
+
+```powershell
+git fetch --no-tags upstream refs/heads/main:refs/remotes/upstream/main
+if ($LASTEXITCODE -ne 0) { throw 'Could not fetch upstream main.' }
+git fetch --no-tags upstream refs/tags/v0.34.0
+if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the release.' }
+$snapshot = git rev-parse --verify 'FETCH_HEAD^{commit}'
+git merge-base --is-ancestor $snapshot upstream/main
+if ($LASTEXITCODE -ne 0) { throw 'Check the release against upstream main.' }
+pwsh -NoProfile -File scripts/preview-milling-update.ps1 -Offline -Source $snapshot
+```
+
+Between releases, preview upstream `main` to assess conflicts or investigate
+a specific fix. If an earlier update is needed, pin that exact upstream
+commit and run the same verification as for a release.
 
 ## Before merging
 
 1. Confirm the remotes by URL. The fork is `origin` and the source is `upstream`. Inspect local status and fetch both branches. A checkout made with a single-branch refspec may need `git fetch origin refs/heads/fusion-ui:refs/remotes/origin/fusion-ui`. Compare the local and remote feature heads. Preserve any local commits, untracked work and remote changes. Never reset the user's branch to upstream, rewrite published history or force-push.
-2. Run `pwsh -NoProfile -File scripts/preview-milling-update.ps1`. This checks the prospective merge against the fetched upstream head and lists overlapping files. It never checks out, merges into, or pushes a branch. An exit code of 1 means conflicts to resolve. An exit code of 2 means the check could not finish. A clean result still needs tests.
-3. Record the original feature SHA, upstream SHA and the last known working package. Create a new worktree on a temporary integration branch from the current feature head. Use the exact fetched upstream SHA for the merge. Advance the fork's `main` only by fast-forward and only if the old mirror is its ancestor. Never put the UI work on the mirror.
+2. Preview the selected release as shown above, or run `pwsh -NoProfile -File scripts/preview-milling-update.ps1` for upstream `main`. This lists overlapping files without checking out, merging into or pushing a branch. An exit code of 1 means conflicts to resolve. An exit code of 2 means the check could not finish. A clean result still needs tests.
+3. Record the original feature SHA, the chosen upstream SHA and the last known working package. Create a new worktree on a temporary integration branch from the current feature head. Use the exact recorded upstream SHA for the merge. Advance the fork's `main` only by fast-forward and only if the old mirror is its ancestor. Never put the UI work on the mirror.
 
 ## What must survive
 

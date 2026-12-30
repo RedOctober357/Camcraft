@@ -1,8 +1,8 @@
 <!-- Original guide to the CamCraft milling fork, based on its desktop code and CamCraft controls. -->
 
-# Milling in the desktop fork
+# Milling in FusionCraft
 
-The desktop fork adds tabs and a slate Dark theme for milling. Other
+FusionCraft adds tabs and a slate Dark theme for milling in CamCraft. Other
 machine types keep their usual layout. The same toolpaths, controller
 capabilities and post formats apply.
 
@@ -79,6 +79,9 @@ panel or a narrow screen can use the ordinary dock with the expanded
 setup tabs. Reset the panel arrangement to restore the default layout.
 
 ## Update and build the fork
+
+Use the `fusion-ui` branch of [FusionCraft](../../README.md) for the native
+milling workspace. The application and executable retain the CamCraft name.
 
 Begin with the [fork update prompt](../../CAMCRAFT-FORK.md). It describes
 the two branches, the temporary integration worktree, the checks for the
